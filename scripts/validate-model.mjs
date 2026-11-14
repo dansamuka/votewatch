@@ -55,10 +55,15 @@ const errs = V.pollHistoryErrors();
 ok(errs.length === 3 && errs.every(e => e.err > 3 && e.err < 5), 'poll-history errors recorded for 2013, 2017, 2022 (+3.9, +3.8, +4.6)');
 
 // ── polls
-const ruto = V.CANDIDATES.find(c => c.name === 'William Ruto'), nyoro = V.CANDIDATES.find(c => c.name === 'Ndindi Nyoro');
+const ruto = V.CANDIDATES.find(c => c.name === 'William Ruto');
 ok(ruto.avgAll > ruto.avgVal, 'held-out polls change the all-polls sensitivity for Ruto');
 ok(ruto.polls >= 4 && Math.abs(ruto.avgVal - ruto.poll) < 0.01, 'well-polled candidates are not shrunk');
-ok(nyoro.polls === 0 && nyoro.avgVal <= 0.6, 'a candidate with no validated poll is held near the prior in the central case');
+// Poll coverage changes as new evidence arrives; check the prior by coverage,
+// rather than assuming a named candidate will always have no polling evidence.
+for (const candidate of V.CANDIDATES) {
+  if (candidate.polls === 0) near(candidate.avgVal, 0.5, 0.001, candidate.name + ': no validated polls retains the 0.5% prior');
+  if (candidate.polls === 1) near(candidate.avgVal, 0.55 * candidate.poll + 0.45 * 0.5, 0.004, candidate.name + ': one validated poll receives partial shrinkage');
+}
 
 // ── undecided voters
 const regTot = sumBy(V.WARDS, w => w.voters);
@@ -133,3 +138,4 @@ console.log(JSON.stringify({
   runoffModelA: +(ro.shareA * 100).toFixed(1), runoffWinA_300: +((m1.r2Win.inc || 0) * 100).toFixed(1),
   backtest: bt.variants.map(v => ({ id: v.id, natErr: v.nationalErr, countyMAE: v.countyMAE, cov80: v.coverage80 }))
 }, null, 2));
+

@@ -5,9 +5,10 @@
 // held out of averages until their methodology is verified.
 // Regional-only polls (e.g. Infotrak "Mulembe Nation", Western only) are excluded.
 
-const CTX_AS_OF='2026-10-28';
+const CTX_AS_OF='2026-11-12';
 
 const POLLS=[
+  {"date": "2026-11-12", "field": "26 October \u2013 5 November 2026", "pollster": "TIFA Research", "n": 2036, "eligible": true, "url": "https://www.tifaresearch.com/wp-content/uploads/2023/03/TIFA_Polls_Presidential-Race-Running-Mates-and-Political-Parties_12-Nov-2026.pdf", "r": {"William Ruto": 31, "Edwin Sifuna": 31, "Kalonzo Musyoka": 9, "Fred Matiang'i": 5, "Rigathi Gachagua": 4, "Ndindi Nyoro": 1}, "undecided": 15, "other": 1},
   {"date":"2026-10-28","field":"19–22 October 2026 (as reported)","pollster":"Swiss Poll International","n":6146,"eligible":false,"url":"https://touchlinenews.com/ruto-leads-2027-presidential-race-at-40-2-as-kalonzo-and-sifuna-trail-swisspoll-survey-shows/","r":{"Edwin Sifuna":17.6,"Fred Matiang'i":6,"Kalonzo Musyoka":19.7,"Ndindi Nyoro":4.5,"Rigathi Gachagua":7.5,"William Ruto":40.2},"review":"PARTIAL_SECONDARY_DISCLOSURE_PRIMARY_METHODOLOGY_UNVERIFIED","undecided":3.3,"other":1.2},
   {"date":"2026-10-24","field":"not disclosed","pollster":"Research 8020","n":null,"eligible":false,"url":"https://dansamuka.github.io/kenya-election-intelligence-engine/data/manual_sources/research_8020_2026-10-24_presidential_preference.json","r":{"William Ruto":26,"Edwin Sifuna":25,"Kalonzo Musyoka":11,"Fred Matiang'i":9,"Rigathi Gachagua":7},"undecided":5,"review":"Pending primary report, fieldwork and methodology verification"},
   {"date":"2026-10-01","field":"15–25 Sep 2026","pollster":"Politrack Africa","n":20419,"eligible":false,"url":"https://capitalfm.africa/ruto-leads-2027-presidential-race-with-45-1-politrack-africa-poll/","r":{"William Ruto":45.1,"Edwin Sifuna":19.6,"Kalonzo Musyoka":10.3,"Fred Matiang'i":7.2,"Rigathi Gachagua":6,"George Wajackoyah":1.1,"David Maraga":0.8,"Martha Karua":0.8,"James Orengo":0.4,"Jimi Wanjigi":0.3}},
@@ -202,3 +203,4 @@ CANDIDATES.forEach(c=>c.home.forEach(n=>(HOME_NOTE[n]=HOME_NOTE[n]||[]).push(c.n
 // Notes only (no extra boost: already reflected in the regional strength)
 (HOME_NOTE['Kisii']=HOME_NOTE['Kisii']||[]).unshift("Fred Matiang'i");
 (HOME_NOTE['Tharaka - Nithi']=HOME_NOTE['Tharaka - Nithi']||[]).push('Deputy President Kithure Kindiki (Ruto\'s running mate)');
+
