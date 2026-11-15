@@ -110,19 +110,19 @@
       <div class="sl">
         <label class="sl-top" for="registerModeSelect"><span>Voter register</span></label>
         <select class="gov-select w100" id="registerModeSelect">
-          <option value="current" selected>Current proxy · 25.04m (Aug 2026)</option>
-          <option value="target">IEBC 2027 target scenario · 28.5m</option>
+          <option value="current">Current proxy · 25.04m (Aug 2026)</option>
+          <option value="target" selected>IEBC 2027 target scenario · 28.5m</option>
           <option value="base">2022 certified register · 22.10m</option>
         </select>
-        <p class="hint">2022 register plus IEBC's 2.94m new registrations by 20 Aug 2026, shared out by its April 2026 county figures. Not a gazetted 2027 register.</p>
+        <p class="hint">Default: IEBC's 28.5m voter target for 2027, used as a projected scenario. Not a gazetted 2027 register. The current proxy and 2022 certified register remain available.</p>
       </div>
       <div class="sl">
         <label class="sl-top" for="pollModeSelect"><span>Polls</span></label>
         <select class="gov-select w100" id="pollModeSelect">
-          <option value="validated" selected>Validated polls (central case)</option>
-          <option value="all">All published polls · sensitivity</option>
+          <option value="validated">Validated polls only</option>
+          <option value="all" selected>All published polls</option>
         </select>
-        <p class="hint">Mizani and Politrack are held out of the central case; choose "All published polls" to see what they change.</p>
+        <p class="hint">Default: all published polls, including those awaiting methodology verification. Choose "Validated polls only" to exclude those records.</p>
       </div>
       <div class="sl">
         <label class="sl-top" for="pollBiasSelect"><span>Past poll bias</span></label>
@@ -489,3 +489,4 @@
 <script defer src="js/map.js?v=11.1"></script>
 </body>
 </html>
+
