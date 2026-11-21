@@ -155,7 +155,7 @@ const SCENS=[
 // (22–26 Jun 2026, n=3,000): Sifuna leads 18–26-year-olds at 20% while Ruto polls
 // 32% overall, so Ruto is below 20% among the youngest voters. 10 points is a
 // cautious reading for the wider youth group.
-const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,registerMode:'current',pollMode:'validated',reg:{uda:true},rt:{...RT_DEFAULT}};
+const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,registerMode:'target',pollMode:'all',reg:{uda:true},rt:{...RT_DEFAULT}};
 // Coalition display lists (Article 138 tab)
 const FK=['Bungoma','Kakamega','Vihiga','Busia','Trans Nzoia'];
 const OLG=['Mombasa','Kilifi','Kwale','Lamu','Tana River'];

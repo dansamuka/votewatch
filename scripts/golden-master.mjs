@@ -5,12 +5,23 @@
 // line-up, every register scenario and 20 fixed random settings, plus seeded Monte Carlo
 // summaries. Any difference fails, so an engine change is either a regression or an
 // intended change that is recorded in tests/golden/CHANGES.md alongside the new snapshot.
+//
+// The check tests the engine, not the latest polls: it runs on a frozen copy of the poll
+// data (tests/golden/context.fixture.js) with the poll and register modes pinned below, so
+// the automated poll sync (sync-polls.yml) never fails it. The validator checks live data.
+// To move the fixture forward deliberately, copy data/context.js over it and --update.
 import fs from 'node:fs';
 import { loadModel } from './model-harness.mjs';
 
 const FILE = new URL('../tests/golden/golden.json', import.meta.url);
+const FIXTURE = 'tests/golden/context.fixture.js';
+const PIN = { pollMode: 'all', registerMode: 'target' };
 const update = process.argv.includes('--update');
-const V = loadModel();
+const V = loadModel([], { 'data/context.js': FIXTURE });
+Object.assign(V.S, PIN); V.applyModelBase();
+const readRel = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+if (readRel('data/context.js') !== readRel(FIXTURE))
+  console.log('note: data/context.js differs from the golden fixture (polls synced since); the check runs on the fixture.');
 const r12 = x => (typeof x === 'number' && Number.isFinite(x) ? +x.toPrecision(12) : x);
 
 // Fixed generator for the random settings, independent of the engine's own RNG
@@ -34,11 +45,11 @@ function snapMC(params, n) {
 const out = { det: {}, mc: {} };
 const presets = V.SCENS.map(sc => [sc.id, { ...sc.p, cfg: sc.cfg }]);
 for (const [id, p] of presets) out.det['preset:' + id] = snapDet(p);
-for (const mode of ['base', 'target']) {
+for (const mode of ['base', 'current']) {
   V.S.registerMode = mode; V.applyModelBase();
   out.det['register:' + mode] = snapDet({});
 }
-V.S.registerMode = 'current'; V.applyModelBase();
+V.S.registerMode = PIN.registerMode; V.applyModelBase();
 for (let k = 0; k < 20; k++) {
   const p = { tf: between(-5, 5), si: between(-5, 5), so: between(-5, 5), ys: between(-5, 10), yg: between(0, 20),
     ub: between(-10, 10), uo: between(-10, 10), ua: between(-20, 20), pollBias: u() < 0.3,

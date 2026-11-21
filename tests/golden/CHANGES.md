@@ -35,3 +35,15 @@ and the draw index only, in every simulation depth; the preset cards use the sam
   error (largest: one county's 25%-pass frequency, 8.7 points at n=300, ≈3 standard
   errors as the maximum over 141 values). At n=3,000 the old and new streams agree
   within sampling error on every outcome (e.g. s0b B outright 39.8% vs 39.9%).
+
+## Re-based on main after the poll-sync merge (21 Nov 2026)
+
+`main` added an automated poll sync that commits new poll data to `data/context.js`, and
+changed the page defaults to all published polls and the IEBC 2027 target register. Both
+change every model output, so the snapshot was regenerated on the merged code. No engine
+logic changed in this step.
+
+The check now runs on a frozen copy of the poll data (`tests/golden/context.fixture.js`,
+taken from `main` at c7e1030) with the poll and register modes pinned in the script, so
+future automated syncs cannot fail it. It prints a note when live data has moved on.
+Register cases now cover `base` and `current`, with `target` as the pinned default.
