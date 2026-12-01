@@ -85,7 +85,7 @@ const COUNTY_GROUP={
   MERU:['Meru','Tharaka - Nithi','Embu']
 };
 const GROUP_LABEL={NE:'North',KAL:'Kalenjin Rift',RIFT:'Mixed Rift',LUO:'Luo Nyanza',GUSII:'Gusii',WEST:'Western',NBI:'Nairobi',COAST:'Coast',KAMBA:'Ukambani',MTK:'Mt Kenya',MERU:'Meru & Embu'};
-const POLL_UNCERTAINTY={"validated":{"William Ruto":3.5,"Edwin Sifuna":6.63,"Kalonzo Musyoka":4.72,"Fred Matiang'i":3.5,"Babu Owino":7.84,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5,"Martha Karua":3.5},"all":{"William Ruto":3.8,"Edwin Sifuna":4.6,"Kalonzo Musyoka":3.95,"Fred Matiang'i":3.5,"Babu Owino":7.84,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"George Wajackoyah":7.84,"Martha Karua":3.5,"David Maraga":3.5,"James Orengo":7.84,"Jimi Wanjigi":7.84}};
+const POLL_UNCERTAINTY={"recent":{"validated":{"William Ruto":3.5,"Edwin Sifuna":7.89,"Kalonzo Musyoka":3.5,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":7.84},"all":{"William Ruto":4.76,"Edwin Sifuna":4.62,"Kalonzo Musyoka":4.89,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"George Wajackoyah":7.84,"Martha Karua":3.5,"David Maraga":3.5,"James Orengo":7.84,"Jimi Wanjigi":7.84}},"history":{"validated":{"William Ruto":3.5,"Edwin Sifuna":6.63,"Kalonzo Musyoka":4.72,"Fred Matiang'i":3.5,"Babu Owino":7.84,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5,"Martha Karua":3.5},"all":{"William Ruto":3.8,"Edwin Sifuna":4.6,"Kalonzo Musyoka":3.95,"Fred Matiang'i":3.5,"Babu Owino":7.84,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"George Wajackoyah":7.84,"Martha Karua":3.5,"David Maraga":3.5,"James Orengo":7.84,"Jimi Wanjigi":7.84}}};
 const CANDIDATES=[
   {name:'William Ruto',      me:3.5,lean:'bi',g:{NE:2.3,KAL:2.5,RIFT:1.45,LUO:1.3,GUSII:0.65,WEST:0.55,NBI:0.75,COAST:0.85,KAMBA:0.55,MTK:0.3,MERU:0.55},home:[]},
   {name:'Kalonzo Musyoka',   me:6.59,lean:'bo',g:{KAMBA:4.5,NBI:1.0,COAST:1.0,MTK:0.8,MERU:0.9,RIFT:0.7,WEST:0.55,LUO:0.45,GUSII:0.45,NE:0.5,KAL:0.2},home:['Kitui']},
@@ -108,36 +108,49 @@ const POLLSTER_QUALITY={
   'Stats Kenya':0.55,'Politrack Africa':0.35,'Mizani Africa':0.30,
   'Research 8020':0.25
 };
-function _pollWeight(p,includeHeld=false){
+function pollAsOf(){return new Date(new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Nairobi'}).format(new Date())+'T00:00:00Z');}
+function pollWindowStart(asOf=pollAsOf()){
+  const start=new Date(asOf),day=start.getUTCDate();
+  start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-3);
+  const last=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
+  start.setUTCDate(Math.min(day,last));return start;
+}
+function pollWithinWindow(p,window='3m',asOf=pollAsOf()){
+  const dt=new Date(p.date+'T00:00:00Z');
+  return Number.isFinite(+dt)&&dt<=asOf&&(window==='all'||dt>=pollWindowStart(asOf));
+}
+function _pollWeight(p,includeHeld=false,window='3m'){
   if(!p.eligible&&!includeHeld)return 0;
-  const asOf=new Date(CTX_AS_OF+'T00:00:00Z'),dt=new Date(p.date+'T00:00:00Z');
+  const asOf=pollAsOf(),dt=new Date(p.date+'T00:00:00Z');
+  if(!pollWithinWindow(p,window,asOf))return 0;
   const days=Math.max(0,(asOf-dt)/86400000),rec=Math.exp(-days/180);
   const sample=p.n?Math.min(1.20,Math.max(0.55,Math.sqrt(p.n/2000))):0.60;
   const q=POLLSTER_QUALITY[p.pollster]??0.65;
   return rec*sample*q;
 }
 function _shrinkReliability(n){return n>=4?1:n===3?0.90:n===2?0.75:n===1?0.55:0;}
-function candidatePollEstimate(name,includeHeld=false){
-  const rows=POLLS.filter(p=>p.r&&p.r[name]!==undefined&&(p.eligible||includeHeld));
-  let sw=0,sv=0;for(const p of rows){const w=_pollWeight(p,includeHeld);if(w>0){sw+=w;sv+=w*p.r[name];}}
+function candidatePollEstimate(name,includeHeld=false,window='3m'){
+  const rows=POLLS.filter(p=>p.r&&Number.isFinite(p.r[name])&&(p.eligible||includeHeld)&&pollWithinWindow(p,window));
+  let sw=0,sv=0;for(const p of rows){const w=_pollWeight(p,includeHeld,window);if(w>0){sw+=w;sv+=w*p.r[name];}}
   const mean=sw?sv/sw:0.5,n=rows.length,rel=_shrinkReliability(n);
   return{avg:rel*mean+(1-rel)*0.5,polls:n,mean};
 }
-function pollUndecidedEstimate(includeHeld=false){
+function pollUndecidedEstimate(includeHeld=false,window='3m'){
   let sw=0,sv=0;
   for(const p of POLLS){
     if(!Number.isFinite(p.undecided)||p.undecided<0||p.undecided>100)continue;
-    const w=_pollWeight(p,includeHeld);if(w>0){sw+=w;sv+=w*p.undecided/100;}
+    const w=_pollWeight(p,includeHeld,window);if(w>0){sw+=w;sv+=w*p.undecided/100;}
   }
   return sw?sv/sw:0.20;
 }
 // avgVal / avgAll: model levels for the two poll universes; poll / pollAll: weighted
 // poll means before shrinkage (shown in the Teams panel). avg is the active level.
-CANDIDATES.forEach(c=>{
-  const v=candidatePollEstimate(c.name,false),a=candidatePollEstimate(c.name,true);
+function refreshCandidateEstimates(window='3m'){CANDIDATES.forEach(c=>{
+  const v=candidatePollEstimate(c.name,false,window),a=candidatePollEstimate(c.name,true,window);
   Object.assign(c,{avgVal:+v.avg.toFixed(3),avgAll:+a.avg.toFixed(3),polls:v.polls,pollsAll:a.polls,
     poll:v.polls?+v.mean.toFixed(2):null,pollAll:+a.mean.toFixed(2),val:v.polls>0,avg:+v.avg.toFixed(3)});
-});
+});}
+refreshCandidateEstimates();
 
 // Off-ticket follow-through by candidate and county group (from vote2watch v8;
 // judgemental priors, not measurements). keep: share of an off-ticket member's

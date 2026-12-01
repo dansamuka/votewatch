@@ -8,10 +8,14 @@ const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
 // overrides: { 'data/context.js': 'tests/golden/context.fixture.js' } loads a frozen copy in
 // place of a data file (the golden master pins poll data so automated poll syncs don't trip it).
-export function loadModel(extraFiles = [], overrides = {}) {
+// opts.now: an ISO timestamp the model sees as the current time (the poll window and
+// recency weights read the clock), so a run is reproducible on any day.
+export function loadModel(extraFiles = [], overrides = {}, opts = {}) {
   const el = () => null;
+  const T = opts.now ? Date.parse(opts.now) : null;
+  const ClockDate = T == null ? Date : class extends Date { constructor(...a) { if (a.length) super(...a); else super(T); } static now() { return T; } };
   const context = {
-    console, Math, Date, Intl, URL, Blob: class {},
+    console, Math, Date: ClockDate, Intl, URL, Blob: class {},
     setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
     localStorage: { getItem: () => null, setItem: () => {} }, window: {},
     document: { addEventListener: () => {}, querySelector: el, querySelectorAll: () => [], getElementById: el, documentElement: { dataset: {} } },
@@ -20,7 +24,7 @@ export function loadModel(extraFiles = [], overrides = {}) {
   context.globalThis = context;
   vm.createContext(context);
   for (const p of [...FILES, ...extraFiles]) vm.runInContext(read(overrides[p] || p), context, { filename: overrides[p] || p });
-  vm.runInContext(`globalThis.__V={CO,WARDS,WD,R22,S,CANDIDATES,SH_DEF,POLL_ERR,POLL_HISTORY,UNDECIDED,POLLS,POLL_UNCERTAINTY,CTX_AS_OF,pollUndecidedEstimate,REGIONAL_POLL_2022,pollHistoryErrors,pollErrorStats,
+  vm.runInContext(`globalThis.__V={CO,WARDS,WD,R22,S,CANDIDATES,SH_DEF,POLL_ERR,POLL_HISTORY,UNDECIDED,POLLS,POLL_UNCERTAINTY,CTX_AS_OF,pollUndecidedEstimate,pollWithinWindow,pollWindowStart,candidatePollEstimate,REGIONAL_POLL_2022,pollHistoryErrors,pollErrorStats,
     CHECK2022,SCENS,A138,REJ_RATE,OOC_SHARE,sim,r2sim,mc,structuralSummary,applyModelBase,setErrorScale,REGISTER_META,GROUP_OF,COUNTY_GROUP,
     get WU(){return WU},get NAT_SWING_SD(){return NAT_SWING_SD},get UB_SD(){return UB_SD},get ERR_SCALE(){return ERR_SCALE},get COUNTY_SD(){return COUNTY_SD},
     seedRng:s=>{RNG_SOURCE=mulberry32(seedHash(s));},drawRng:(seed,i)=>{RNG_SOURCE=drawStream(seed,i);},clearRng:()=>{RNG_SOURCE=null;},addShock,mcCore};`, context);

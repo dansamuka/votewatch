@@ -8,16 +8,19 @@
 //
 // The check tests the engine, not the latest polls: it runs on a frozen copy of the poll
 // data (tests/golden/context.fixture.js) with the poll and register modes pinned below, so
-// the automated poll sync (sync-polls.yml) never fails it. The validator checks live data.
+// the automated poll sync (sync-polls.yml) never fails it, and on a fixed date (CLOCK) so
+// polls ageing out of the three-month window don't either. The validator checks live data.
 // To move the fixture forward deliberately, copy data/context.js over it and --update.
 import fs from 'node:fs';
 import { loadModel } from './model-harness.mjs';
 
 const FILE = new URL('../tests/golden/golden.json', import.meta.url);
 const FIXTURE = 'tests/golden/context.fixture.js';
-const PIN = { pollMode: 'all', registerMode: 'target' };
+const PIN = { pollMode: 'all', registerMode: 'target', pollWindow: '3m' };
+// The three-month poll window is measured from today, so the check runs on a fixed date.
+const CLOCK = '2026-12-01T12:00:00+03:00';
 const update = process.argv.includes('--update');
-const V = loadModel([], { 'data/context.js': FIXTURE });
+const V = loadModel([], { 'data/context.js': FIXTURE }, { now: CLOCK });
 Object.assign(V.S, PIN); V.applyModelBase();
 const readRel = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 if (readRel('data/context.js') !== readRel(FIXTURE))

@@ -91,7 +91,7 @@ function presetCfg(teams,groups,follow=85,tickets){
 const LEAK_DEFAULT={off:55,leak:{home:30,cross:40,else:30}};
 // Teams panel tooltip: what the model does with a candidate's polling
 function pollTip(c){
-  return `Validated polls: ${c.val?c.poll.toFixed(1)+'% ('+c.polls+(c.polls===1?' poll':' polls')+')':'none'} · all published polls: ${c.pollAll.toFixed(1)}% (${c.pollsAll}) · weighted by recency, sample and pollster · model level after adjusting for few polls: ${c.avg.toFixed(1)}%`;
+  return `${S.pollWindow==='all'?'Full history':'Last 3 months'} · Validated polls: ${c.val?c.poll.toFixed(1)+'% ('+c.polls+(c.polls===1?' poll':' polls')+')':'none'} · all published polls: ${c.pollsAll?c.pollAll.toFixed(1)+'% ('+c.pollsAll+')':'none'} · weighted by recency, sample and pollster · model level after adjusting for few polls: ${c.avg.toFixed(1)}%`;
 }
 function teamMembers(cfg,ti){return CANDIDATES.filter(c=>cfg.assign[c.name]===ti).sort((a,b)=>b.avg-a.avg).map(c=>c.name);}
 // Running mates for Ruto's team who are not in the presidential polls. Their pull is an
@@ -155,7 +155,7 @@ const SCENS=[
 // (22–26 Jun 2026, n=3,000): Sifuna leads 18–26-year-olds at 20% while Ruto polls
 // 32% overall, so Ruto is below 20% among the youngest voters. 10 points is a
 // cautious reading for the wider youth group.
-const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,registerMode:'target',pollMode:'all',reg:{uda:true},rt:{...RT_DEFAULT}};
+const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,registerMode:'target',pollMode:'all',pollWindow:'3m',reg:{uda:true},rt:{...RT_DEFAULT}};
 // Coalition display lists (Article 138 tab)
 const FK=['Bungoma','Kakamega','Vihiga','Busia','Trans Nzoia'];
 const OLG=['Mombasa','Kilifi','Kwale','Lamu','Tana River'];
@@ -165,7 +165,7 @@ const CTY_N=24;
 
 // ═══ STATE — all raw integers, engine divides ═══
 const S={
-  tf:DEFAULTS.tf,si:DEFAULTS.si,so:DEFAULTS.so,ys:DEFAULTS.ys,yg:DEFAULTS.yg,ub:DEFAULTS.ub,uo:DEFAULTS.uo,ua:DEFAULTS.ua,pollBias:DEFAULTS.pollBias,registerMode:DEFAULTS.registerMode,pollMode:DEFAULTS.pollMode,  // RAW pp; engine does /100
+  tf:DEFAULTS.tf,si:DEFAULTS.si,so:DEFAULTS.so,ys:DEFAULTS.ys,yg:DEFAULTS.yg,ub:DEFAULTS.ub,uo:DEFAULTS.uo,ua:DEFAULTS.ua,pollBias:DEFAULTS.pollBias,registerMode:DEFAULTS.registerMode,pollMode:DEFAULTS.pollMode,pollWindow:DEFAULTS.pollWindow,  // RAW pp; engine does /100
   reg:{...DEFAULTS.reg},rt:{...DEFAULTS.rt},
   cfg:defaultCfg(),
   selCty:'Nairobi City',
@@ -280,7 +280,8 @@ const WG=WARDS.map(w=>GROUP_OF[w.county]||null);
 // Apply the register scenario and poll universe: ward voters, county registers,
 // weights, the fitted candidate field. Called at start and when either changes.
 function applyModelBase(){
-  const rm=S.registerMode||'current',pm=S.pollMode||'validated';
+  const rm=S.registerMode||'current',pm=S.pollMode||'validated',pw=S.pollWindow||'3m';
+  refreshCandidateEstimates(pw);
   const sc=new Map(CO.map(c=>[c.name,c.registered2022?countyRegister(c,rm)/c.registered2022:1]));
   // each county's scenario total is shared over its wards by 2022 register, with
   // largest-remainder rounding so ward totals reconcile exactly to the county figure
@@ -291,7 +292,7 @@ function applyModelBase(){
     ws.map((w,i)=>[raw[i]-Math.floor(raw[i]),i]).sort((a,b)=>b[0]-a[0]).slice(0,Math.max(0,left)).forEach(([,i])=>ws[i].voters++);
   });
   REG_TOTAL=CO.reduce((a,c)=>a+c.projectedVoters2027,0);
-  UNDECIDED.national=pollUndecidedEstimate(pm==='all');
+  UNDECIDED.national=pollUndecidedEstimate(pm==='all',pw);
   setErrorScale(ERR_SCALE);
   // undecided share per ward: published regional rates; the other regions share one
   // rate that keeps the register-weighted national average at UNDECIDED.national
@@ -301,7 +302,7 @@ function applyModelBase(){
   CANDIDATES.forEach(c=>{
     c.avg=pm==='all'?c.avgAll:c.avgVal;
     c.pollActive=pm==='all'?c.pollAll:c.poll;
-    c.me=POLL_UNCERTAINTY[pm==='all'?'all':'validated'][c.name]??7.84;
+    c.me=POLL_UNCERTAINTY[pw==='all'?'history':'recent'][pm==='all'?'all':'validated'][c.name]??7.84;
   });
   WT=WARDS.map(w=>w.voters*w.toBase);WT_SUM=WT.reduce((a,b)=>a+b,0);
   CAND=buildCand();
@@ -319,7 +320,7 @@ const CAND_ERR=0.5;
 const _cfgCache=new Map();
 applyModelBase();
 function fieldFor(cfg){
-  const key=(S.pollMode||'validated')+'|'+(S.registerMode||'current')+'|'+JSON.stringify(cfg);
+  const key=(S.pollMode||'validated')+'|'+(S.pollWindow||'3m')+'|'+(S.registerMode||'current')+'|'+JSON.stringify(cfg);
   let f=_cfgCache.get(key);if(f)return f;
   if(_cfgCache.size>16)_cfgCache.clear();
   const follow=(cfg.follow??85)/100,offF=(cfg.offFollow??LEAK_DEFAULT.off)/100;
@@ -1060,7 +1061,7 @@ function rScen(){
   const N_SC=200;
   // Presets ignore the sliders and switches, so only the seed and poll anchor
   // matter: cache so slider moves stay fast.
-  const key=JSON.stringify([S.seed,S.reg,S.registerMode,S.pollMode,S.pollBias,S.ub,S.uo,S.ua]);
+  const key=JSON.stringify([S.seed,S.reg,S.registerMode,S.pollMode,S.pollWindow,S.pollBias,S.ub,S.uo,S.ua]);
   if(rScen._key!==key){rScen._key=key;rScen._res=null;}
   const results=rScen._res||(rScen._res=SCENS.map(sc=>{
     const p={...sc.p,cfg:sc.cfg};
@@ -1154,8 +1155,9 @@ function renderTeams(){
     return n===t.p?'<small class="tm-role is-p">President</small>':n===t.r?'<small class="tm-role is-r">Running mate</small>':n===t.ally?'<small class="tm-role is-r">Backs mate</small>':'<small class="tm-role is-off">Off ticket</small>';};
   grid.innerHTML=rows.map((c,ri)=>{
     const cur=cfg.assign[c.name];const fixed=c.name===INCUMBENT;
+    const count=S.pollMode==='all'?c.pollsAll:c.polls,value=S.pollMode==='all'?c.pollAll:c.poll;
     return `<div class="tm-row${ri>=8&&!renderTeams.all?' tm-more':''}" role="radiogroup" aria-labelledby="tmn${ri}">
-      <span class="tm-name" id="tmn${ri}"><span>${mapEsc(c.name)}</span>${roleOf(c.name)}<i style="--w:${(c.avg/rows[0].avg*100).toFixed(0)}%" aria-hidden="true"></i></span><span class="tm-avg" title="${mapEsc(pollTip(c))}">${(S.pollMode==='all'||!c.val?c.pollAll:c.poll).toFixed(1)}%${!c.val&&S.pollMode!=='all'?'<sup>†</sup>':(S.pollMode==='all'?c.pollsAll:c.polls)===1?'<sup>*</sup>':''}</span>
+      <span class="tm-name" id="tmn${ri}"><span>${mapEsc(c.name)}</span>${roleOf(c.name)}<i style="--w:${(c.avg/rows[0].avg*100).toFixed(0)}%" aria-hidden="true"></i></span><span class="tm-avg" title="${mapEsc(pollTip(c))}">${count?value.toFixed(1)+'%':'—'}${count===0?'<sup>†</sup>':count===1?'<sup>*</sup>':''}</span>
       <span class="tm-seg">${cfg.teams.map((t,ti)=>`<label style="--tc:var(${TEAM_VARS[ti]})"><input type="radio" name="tm${ri}" value="${ti}" aria-label="${mapEsc(t)}" ${cur===ti?'checked':''} ${fixed&&ti!==0?'disabled':''}><span>${L(ti)}</span></label>`).join('')}
         <label><input type="radio" name="tm${ri}" value="-1" aria-label="Runs solo" ${!(cur>=0)?'checked':''} ${fixed?'disabled':''}><span>Solo</span></label></span>
     </div>`;}).join('')+
@@ -1807,7 +1809,7 @@ const REPORT_SC_RUNS=150;
 // Re-run the model for one ticket variant: deterministic shares + seeded mini Monte Carlo
 function ticketScenario(mod,ti){
   const cfg=JSON.parse(JSON.stringify(S.cfg));cfg.tickets=cfg.tickets||[];mod(cfg);
-  const key=JSON.stringify([cfg,S.rt,S.tf,S.si,S.so,S.ys,S.yg,S.ub,S.uo,S.ua,S.pollBias,S.reg,S.seed,S.mcMode,S.registerMode,S.pollMode,ti]);
+  const key=JSON.stringify([cfg,S.rt,S.tf,S.si,S.so,S.ys,S.yg,S.ub,S.uo,S.ua,S.pollBias,S.reg,S.seed,S.mcMode,S.registerMode,S.pollMode,S.pollWindow,ti]);
   const C=(ticketScenario._c=ticketScenario._c||new Map());if(C.has(key))return C.get(key);
   if(C.size>80)C.clear();
   const r=sim({cfg},false,true,false),n=r.nat;
@@ -1847,7 +1849,7 @@ function renderExecutiveReport(){
   const nm=k=>blocName(k);
   const col=k=>VZ.col(k),ink=k=>VZ.ink(k);
   const initials=s=>String(s||'').split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,1).concat(String(s||'').split(/\s+/).slice(-1).map(x=>x[0]||'')).join('').toUpperCase();
-  const avgOf=s=>{const c=CANDIDATES.find(x=>x.name===s)||{};return S.pollMode==='all'||c.poll==null?c.pollAll:c.poll;};
+  const avgOf=s=>{const c=CANDIDATES.find(x=>x.name===s)||{};return S.pollMode==='all'?(c.pollsAll?c.pollAll:null):(c.polls?c.poll:null);};
   const date=new Date().toLocaleDateString('en-KE',{day:'numeric',month:'long',year:'numeric'});
   const runs=`${N.format(mc_.iterations||ITERS)} seeded simulations${S.mcPending?' (refining)':''}`;
   const keyOf=ti=>ti===0?'inc':ti===1?'opp':'t'+ti;
@@ -2090,7 +2092,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const {reg:dReg,rt:dRt,...dSl}=DEFAULTS;
     Object.assign(S,dSl,{shocks:[],shLog:[],shockN:0,timer:30,mcMode:'research',seed:'2027-baseline-001'});
     S.reg={...dReg};S.rt={...dRt};S.cfg=defaultCfg();syncRegionSliders();applyModelBase();
-    $('#registerModeSelect')&&($('#registerModeSelect').value=S.registerMode);$('#pollModeSelect')&&($('#pollModeSelect').value=S.pollMode);$('#pollBiasSelect')&&($('#pollBiasSelect').value=S.pollBias?'on':'off');
+    $('#registerModeSelect')&&($('#registerModeSelect').value=S.registerMode);$('#pollModeSelect')&&($('#pollModeSelect').value=S.pollMode);$('#pollWindowSelect')&&($('#pollWindowSelect').value=S.pollWindow);$('#pollBiasSelect')&&($('#pollBiasSelect').value=S.pollBias?'on':'off');
     Object.keys(dSl).forEach(k=>{const el=$('#sl-'+k);if(el)el.value=S[k];});
     if(typeof renderTeams==='function')renderTeams();
     $('#mcModeSelect')&&($('#mcModeSelect').value=S.mcMode);$('#seedInput')&&($('#seedInput').value=S.seed);$('#viewModeSelect')&&($('#viewModeSelect').value=S.viewMode);
@@ -2101,6 +2103,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   // evidence settings: register scenario and poll universe rebuild the candidate field
   $('#registerModeSelect')?.addEventListener('change',e=>{S.registerMode=e.target.value||'current';applyModelBase();renderAll();rShockLog();});
   $('#pollModeSelect')?.addEventListener('change',e=>{S.pollMode=e.target.value||'validated';applyModelBase();renderTeams();renderAll();rShockLog();});
+  $('#pollWindowSelect')?.addEventListener('change',e=>{S.pollWindow=e.target.value||'3m';applyModelBase();renderTeams();renderAll();rShockLog();});
   $('#pollBiasSelect')?.addEventListener('change',e=>{S.pollBias=e.target.value==='on';_cfgCache.clear();renderAll();rShockLog();});
 
 

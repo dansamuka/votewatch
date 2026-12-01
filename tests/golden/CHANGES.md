@@ -55,3 +55,13 @@ Register cases now cover `base` and `current`, with `target` as the pinned defau
 the old fixture could no longer load the engine. The fixture is now `main`'s
 `data/context.js` at c332aca and the snapshot is regenerated on it. No engine logic
 changed in this step.
+
+## Third main merge: three-month poll window (1 Dec 2026)
+
+`main` (a478b41) averages polls over a three-month window measured from today's date
+(`pollAsOf()` reads the clock). Unpinned, the golden master would start failing on its
+own as polls aged out of the window: moving the date to 1 Apr 2027 changes 5,539 values.
+The harness gains an optional fixed clock (`loadModel(..., { now })`), the check runs on
+`CLOCK = 2026-12-01T12:00+03:00`, and `pollWindow: '3m'` joins the pinned settings. The
+fixture moves to `main`'s `data/context.js` at a478b41 and the snapshot is regenerated.
+No engine logic changed in this step. The validator still uses the real date.
