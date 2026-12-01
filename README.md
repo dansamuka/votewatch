@@ -251,3 +251,12 @@ To synchronize a reviewed local engine checkout, run
 `node scripts/sync-polls.mjs --source-dir ../kenya-election-intelligence-engine/data/foundation`.
 Without `--source-dir`, the script reads the upstream repository. Validate with
 `node scripts/test-poll-sync.mjs` and `node scripts/validate-model.mjs`.
+
+## Rolling polling window
+
+The default weighted average uses the preceding three calendar months by stored
+poll date (release date for most polls; documented fieldwork end for Stats Kenya).
+On 1 December 2026 the inclusive cutoff is 1 September 2026. Recency, sample and
+pollster weighting still apply within this window. Both polling universes have
+separate full-history comparisons; historical charts retain the entire ledger.
+The engine refreshes the cutoff daily at midnight Nairobi time.

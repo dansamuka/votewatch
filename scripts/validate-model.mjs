@@ -57,7 +57,12 @@ ok(errs.length === 3 && errs.every(e => e.err > 3 && e.err < 5), 'poll-history e
 // ── polls
 const ruto = V.CANDIDATES.find(c => c.name === 'William Ruto');
 ok(ruto.avgAll > ruto.avgVal, 'held-out polls change the all-polls sensitivity for Ruto');
-ok(ruto.polls >= 4 && Math.abs(ruto.avgVal - ruto.poll) < 0.01, 'well-polled candidates are not shrunk');
+for(const c of V.CANDIDATES.filter(c=>c.polls>=4))near(c.avgVal,c.poll,0.01,c.name+': well-polled candidates are not shrunk');
+const boundary=new Date('2026-12-01T00:00:00Z');
+ok(V.pollWithinWindow({date:'2026-09-01'},'3m',boundary),'three-month start date is included');
+ok(!V.pollWithinWindow({date:'2026-08-31'},'3m',boundary),'older polls are excluded');
+ok(!V.pollWithinWindow({date:'2026-12-02'},'all',boundary),'future polls are excluded even from full history');
+ok(V.pollWindowStart(new Date('2024-05-31T00:00:00Z')).toISOString().slice(0,10)==='2024-02-29','calendar-month cutoff handles leap years');
 // Poll coverage changes as new evidence arrives; check the prior by coverage,
 // rather than assuming a named candidate will always have no polling evidence.
 for (const candidate of V.CANDIDATES) {
@@ -66,16 +71,20 @@ for (const candidate of V.CANDIDATES) {
 }
 
 // ── undecided voters
-for(const mode of ['validated','all']){
-  V.S.pollMode=mode;V.applyModelBase();
-  near(V.UNDECIDED.national,V.pollUndecidedEstimate(mode==='all'),1e-12,`${mode}: undecided pool follows the selected poll universe`);
+for(const window of ['3m','all'])for(const mode of ['validated','all']){
+  V.S.pollWindow=window;V.S.pollMode=mode;V.applyModelBase();
+  const label=window+'/'+mode;
+  near(V.UNDECIDED.national,V.pollUndecidedEstimate(mode==='all',window),1e-12,`${label}: undecided pool follows the selected poll universe`);
   const totalRegister=sumBy(V.WARDS,w=>w.voters);
   near(sumBy(V.WARDS.map((w,i)=>[w,i]),([w,i])=>w.voters*V.WU[i])/totalRegister,V.UNDECIDED.national,0.0005,`${mode}: undecided ward shares conserve the national pool`);
   ok(V.WU.every(u=>u>=0&&u<=1),`${mode}: undecided ward shares remain probabilities`);
   for(const c of V.CANDIDATES){
-    near(c.me,V.POLL_UNCERTAINTY[mode][c.name]??7.84,1e-12,`${mode}: ${c.name} uncertainty follows upstream polling calculations`);
+    near(c.me,V.POLL_UNCERTAINTY[window==='all'?'history':'recent'][mode][c.name]??7.84,1e-12,`${label}: ${c.name} uncertainty follows upstream polling calculations`);
+    const expected=V.POLLS.filter(p=>(p.eligible||mode==='all')&&Number.isFinite(p.r[c.name])&&V.pollWithinWindow(p,window)).length;
+    ok((mode==='all'?c.pollsAll:c.polls)===expected,`${label}: ${c.name} uses only observations in the selected window`);
   }
 }
+V.S.pollWindow='3m';V.applyModelBase();
 const regTot = sumBy(V.WARDS, w => w.voters);
 near(sumBy(V.WARDS.map((w, i) => [w, i]), ([w, i]) => w.voters * V.WU[i]) / regTot, V.UNDECIDED.national, 0.0005, 'undecided share reconciles to the active weighted national polling estimate');
 ok(V.WARDS.every((w, i) => V.GROUP_OF[w.county] !== 'MTK' || V.WU[i] === 0.26), 'Mt Kenya wards carry the published 26% undecided');
@@ -129,8 +138,14 @@ ok(bt.regionalPoll && /TIFA/.test(bt.regionalPoll.source) && bt.calibration.coun
 ok(Math.abs(V.COUNTY_SD - bt.calibration.countySD) < 1e-9, 'the model uses the county error calibrated by the back-test');
 
 // ── sanity bounds (judgement, not validation)
-for (const n of ['Kisumu', 'Migori']) bound(r.ctyRes.find(x => x.name === n).i < 0.48, n + ': team A below 48%');
-for (const n of ['Kisii', 'Nyamira']) { const t = r.ctyRes.find(x => x.name === n).t; bound(t >= 0.45 && t <= 0.65, `${n}: third force 45–65% (got ${(t * 100).toFixed(1)}%)`); }
+// These legacy geography tuning bounds describe the full-history reference.
+// Newer polling windows may legitimately change the candidate balance; their
+// conservation, inclusion, reproducibility and probability checks remain above.
+V.S.pollWindow='all';V.applyModelBase();
+const reference=V.sim({},false,false,true);
+for (const n of ['Kisumu', 'Migori']) bound(reference.ctyRes.find(x => x.name === n).i < 0.48, n + ': full-history reference team A below 48%');
+for (const n of ['Kisii', 'Nyamira']) { const t = reference.ctyRes.find(x => x.name === n).t; bound(t >= 0.45 && t <= 0.65, `${n}: full-history reference third force 45–65% (got ${(t * 100).toFixed(1)}%)`); }
+V.S.pollWindow='3m';V.applyModelBase();
 const st = V.structuralSummary();
 bound(st.values.length >= 5 && st.iHi - st.iLo > 0.02, 'structural range across preset line-ups is visible');
 V.S.pollMode = 'all'; V.applyModelBase();

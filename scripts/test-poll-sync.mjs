@@ -15,7 +15,7 @@ try{
     {poll_id:'future',...row,date:'2099-11-30',poll_type:'preferred_presidential_candidate',geography:'Kenya',model_eligible:true}];
   fs.writeFileSync(path.join(tmp,'data/foundation/polls_normalized.json'),JSON.stringify(polls));
   fs.writeFileSync(path.join(tmp,'data/foundation/poll_results_long.json'),JSON.stringify(polls.flatMap(p=>Object.entries(p.r).map(([candidate,value])=>({poll_id:p.poll_id,candidate,value,metric:'percentage'})))));
-  for(const name of ['polling_average','polling_average_all'])fs.writeFileSync(path.join(tmp,'data/model/'+name+'.json'),JSON.stringify([{poll_type:'presidential_horse_race',candidate:'William Ruto',uncertainty_margin:3.5}]));
+  for(const name of ['polling_average','polling_average_all','polling_average_history','polling_average_all_history'])fs.writeFileSync(path.join(tmp,'data/model/'+name+'.json'),JSON.stringify([{poll_type:'presidential_horse_race',candidate:'William Ruto',uncertainty_margin:3.5}]));
   const script=new URL('./sync-polls.mjs',import.meta.url).pathname;
   const run=()=>execFileSync(process.execPath,[script,'--source-dir',path.join(tmp,'data/foundation')],{cwd:tmp,encoding:'utf8'});
   run();const first=fs.readFileSync(path.join(tmp,'data/context.js'),'utf8');

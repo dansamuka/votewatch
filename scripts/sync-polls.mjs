@@ -14,9 +14,10 @@ const read=async filename=>{
     return await res.json();
   }finally{clearTimeout(t);}
 };
-const [polls,results,validatedAverages,allAverages]=await Promise.all([
+const [polls,results,validatedAverages,allAverages,validatedHistory,allHistory]=await Promise.all([
  read('polls_normalized.json'),read('poll_results_long.json'),
- read('../model/polling_average.json'),read('../model/polling_average_all.json')
+ read('../model/polling_average.json'),read('../model/polling_average_all.json'),
+ read('../model/polling_average_history.json'),read('../model/polling_average_all_history.json')
 ]);
 if(!Array.isArray(polls)||!Array.isArray(results)||polls.length===0)throw new Error('Invalid upstream evidence');
 const perId=new Map();
@@ -63,7 +64,7 @@ for(const p of polls){
  else if(JSON.stringify(existing[index])!==JSON.stringify(row)){existing[index]=row;updated++;}
 }
 const margins=rows=>Object.fromEntries(rows.filter(r=>r.poll_type==='presidential_horse_race'&&Number.isFinite(r.uncertainty_margin)).map(r=>[r.candidate,r.uncertainty_margin]));
-const uncertainty='const POLL_UNCERTAINTY='+JSON.stringify({validated:margins(validatedAverages),all:margins(allAverages)})+';';
+const uncertainty='const POLL_UNCERTAINTY='+JSON.stringify({recent:{validated:margins(validatedAverages),all:margins(allAverages)},history:{validated:margins(validatedHistory),all:margins(allHistory)}})+';';
 if(!src.includes('const POLL_UNCERTAINTY='))throw new Error('Uncertainty marker missing');
 const uncertaintyChanged=!src.includes(uncertainty);
 if(added===0&&updated===0&&!uncertaintyChanged){console.log('Poll sync: no new or revised supported national presidential polls');process.exit(0);}
