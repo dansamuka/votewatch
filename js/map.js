@@ -119,7 +119,7 @@ function basis(name){
   return `<div class="cty-basis"><b>Basis</b>
     ${lab?`<p><span class="tag-g">${esc(lab)}</span> ${esc(GROUP_BASIS[g]||'')}</p>`:''}
     ${home.length?`<p>Home county of ${esc(home.join(' and '))}.</p>`:''}
-    <p class="hint">Candidate levels come from the average of validated national polls; differences between counties and constituencies in the same region follow the 2022 presidential results. Change teams to see how this county moves.</p></div>`;
+    <p class="hint">Candidate levels come from the selected national polling window and source view; differences between counties and constituencies in the same region follow the 2022 presidential results. Change teams to see how this county moves.</p></div>`;
 }
 function card(nat){
   const body=$('#vmBody'),sel=$('#vmSel');if(!body||!S.res)return;
@@ -136,14 +136,15 @@ function card(nat){
   }
   const cs=contestants(c,nat),co=CO.find(x=>x.name===name)||{};
   const lead=cs[0],second=cs[1];
+  const shown=cs.concat(c.unallocated>1e-12?[{key:'unallocated',name:'Unallocated preferences',v:c.unallocated,col:'var(--others)'}]:[]).sort((a,b)=>b.v-a.v);
   body.innerHTML=`${outlineSVG(name)}
-    <div class="cty-res">${cs.filter(x=>x.v>=0.005).slice(0,5).map(x=>`<div class="cty-bar"><span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${(x.v*100).toFixed(1)}%;background:${x.col}"></i></span><b>${p1(x.v)}</b></div>`).join('')}</div>
+    <div class="cty-res">${shown.filter(x=>x.v>=0.005).slice(0,5).map(x=>`<div class="cty-bar"><span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${(x.v*100).toFixed(1)}%;background:${x.col}"></i></span><b>${p1(x.v)}</b></div>`).join('')}</div>
     ${(()=>{const q=S.mc&&S.mc.cty&&S.mc.cty[name];return q?`<p class="cty-range">In 80% of simulations: ${esc(S.cfg.teams[0])} ${p0r(q.iLo)}–${p0r(q.iHi)}${nat.B&&nat.B.members.length?`, ${esc(S.cfg.teams[1])} ${p0r(q.oLo)}–${p0r(q.oHi)}`:''}. ${esc(S.cfg.teams[0])} reaches 25% in ${p0r(q.p25)} of them. ${typeof BACKTEST!=='undefined'?`Ranges include county-level error calibrated on 2022: ${Math.round(BACKTEST.variants.find(v=>v.id==='regional-bias-cal').coverage80)}% of counties fell inside their 80% range in the back-test.`:''}</p>`:'';})()}
     ${nat.B&&nat.B.members.length?marginGauge(c):''}
     <div class="cty-stats">
       <span>Leader <b>${esc(lead.name)}</b> by ${p1(lead.v-(second?second.v:0))}</span>
       <span>Turnout <b>${p1(c.to)}</b></span>
-      ${(()=>{const i=WARDS.findIndex(w=>w.county===name);return i>=0&&typeof WU!=='undefined'?`<span title="Share of voters undecided in polls (TIFA Jun 2026 nationally; Infotrak Jul 2026 for Mt Kenya)">Undecided <b>${p0r(WU[i])}</b></span>`:'';})()}
+      ${(()=>{const i=WARDS.findIndex(w=>w.county===name);return i>=0&&typeof WU!=='undefined'?`<span title="National undecided share follows the selected poll window and source view; Mt Kenya retains a separately dated regional assumption">Undecided <b>${p0r(WU[i])}</b></span>`:'';})()}
       <span>Registered <b>${(co.projectedVoters2027||0).toLocaleString('en-KE')}</b></span>
       <span>Votes cast <b>${Math.round(c.tv).toLocaleString('en-KE')}</b></span>
       <span>${esc(S.cfg.teams[0])} 25%+ <b>${c.i>=0.25?'Yes':'No'}</b></span>

@@ -138,6 +138,8 @@ const SCENS=[
 // 32% overall, so Ruto is below 20% among the youngest voters. 10 points is a
 // cautious reading for the wider youth group.
 const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,registerMode:'target',pollMode:'all',pollWindow:'3m',reg:{uda:true},rt:{...RT_DEFAULT}};
+function activeScenarios(){return SCENS.map(sc=>sc.id==='s1'?{...sc,t:'Ruto vs the four highest-polling challengers',cfg:topFourCfg()}:sc);}
+function scenarioParams(sc){return{tf:0,si:0,so:0,ys:0,yg:DEFAULTS.yg,ub:0,uo:0,ua:0,pollBias:false,reg:{...DEFAULTS.reg},rt:{...RT_ZERO},...sc.p,cfg:sc.cfg};}
 // Coalition display lists (Article 138 tab)
 const FK=['Bungoma','Kakamega','Vihiga','Busia','Trans Nzoia'];
 const OLG=['Mombasa','Kilifi','Kwale','Lamu','Tana River'];
@@ -186,7 +188,7 @@ let ERR_SCALE=0.59,NAT_SWING_SD=0,UB_SD=0;
 // counties fell inside their 80% range with the full model (regional poll layer + bias
 // correction). Before this, county ranges held in only about half of counties.
 const COUNTY_SD=typeof BACKTEST!=='undefined'&&BACKTEST.calibration?BACKTEST.calibration.countySD:0;
-function setErrorScale(k){ERR_SCALE=k;NAT_SWING_SD=k*POLL_ERR.rms/100/Math.SQRT2;UB_SD=NAT_SWING_SD/UNDECIDED.national;}
+function setErrorScale(k){ERR_SCALE=k;NAT_SWING_SD=k*POLL_ERR.rms/100/Math.SQRT2;UB_SD=UNDECIDED.national>0?NAT_SWING_SD/UNDECIDED.national:0;}
 setErrorScale(ERR_SCALE);
 
 const qntl=(a,p)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);const i=(s.length-1)*p;const b=Math.floor(i);return s[b+1]!==undefined?s[b]+(i-b)*(s[b+1]-s[b]):s[b];};
@@ -293,6 +295,12 @@ const CAND_ERR=0.5;
 // across the field (ward shares are renormalised).
 const _cfgCache=new Map();
 applyModelBase();
+// The default slider anchors the regional prior; the endpoints still mean
+// nobody/everybody follows, rather than silently retaining a 15% floor.
+function offTicketKeep(prior,follow){
+  const f=clamp(follow,0,1),anchor=LEAK_DEFAULT.off/100;
+  return f<=anchor?prior*f/anchor:prior+(1-prior)*(f-anchor)/(1-anchor);
+}
 function fieldFor(cfg){
   const key=(S.pollMode||'validated')+'|'+(S.pollWindow||'3m')+'|'+(S.registerMode||'current')+'|'+JSON.stringify(cfg);
   let f=_cfgCache.get(key);if(f)return f;
@@ -300,7 +308,7 @@ function fieldFor(cfg){
   const follow=(cfg.follow??85)/100,offF=(cfg.offFollow??LEAK_DEFAULT.off)/100;
   // the sidebar sliders scale each candidate's priors (TRANSFER_PRIORS) instead of
   // imposing one split on every electorate
-  const lk=cfg.leak||LEAK_DEFAULT.leak,LD=LEAK_DEFAULT.leak,offScale=offF/(LEAK_DEFAULT.off/100);
+  const lk=cfg.leak||LEAK_DEFAULT.leak,LD=LEAK_DEFAULT.leak;
   const lsH=lk.home/LD.home,lsC=lk.cross/LD.cross,lsE=lk.else/LD.else;
   const groups=cfg.teams.map((name,i)=>({key:i===0?'inc':i===1?'opp':'t'+i,name,members:[],ti:i}));
   const solos=[];
@@ -311,7 +319,7 @@ function fieldFor(cfg){
   const rivalOf=g=>g===A?(B&&B.members.length?B:null):(A&&A.members.length?A:null);
   all.forEach(g=>{g.base=new Float64Array(nW);g.cross=new Float64Array(nW);g.leakE=null;g.rival=rivalOf(g);
     g.ticket=g.ti>=0&&g.members.length>1?ticketOf(cfg,g.ti):null;});
-  const away=new Float64Array(nW);
+  const away=new Float64Array(nW),unallocatedBase=new Float64Array(nW);
   // each side's raw strength in every ward vs nationally (before anyone leaks): the
   // cross-over rate rises where the side being crossed to is locally strong
   all.forEach(g=>{g.raw=new Float64Array(nW);let s=0;
@@ -330,12 +338,14 @@ function fieldFor(cfg){
       for(let i=0;i<nW;i++){
         // candidate x county-group prior; running mates keep the follow-through slider
         const pr=transferPrior(nm,WG[i]);
-        let keep=role==='r'?follow:clamp(pr.keep*offScale,0.15,0.95);
-        if(isDef)keep=Math.min(keep,clamp(pr.keep*offScale,0.15,0.90));
+        let keep=role==='r'?follow:offTicketKeep(pr.keep,offF);
+        if(isDef)keep=Math.min(keep,offTicketKeep(pr.keep,offF));
         const l=sh[i]*(1-keep);g.base[i]+=sh[i]*keep;
-        const rh=pr.stay*lsH,rc=pr.cross*lsC,re=pr.else*lsE,lt=(rh+rc+re)||1,pH=rh/lt;
-        // crossing also rises where the other side is locally strong (its 2022-based field)
-        const pC=R?Math.min(1-pH,(rc/lt)*clamp(Math.sqrt(R.raw[i]/(R.rawNat||1)),0.5,1.6)):rc/lt;
+        const rh=pr.stay*lsH,re=pr.else*lsE;
+        // Apply local rival strength to the routing weights, then normalise all
+        // three. A zero "elsewhere" weight must remain zero when crossing is 100%.
+        const rc=R?pr.cross*lsC*clamp(Math.sqrt(R.raw[i]/(R.rawNat||1)),0.5,1.6):0;
+        const lt=rh+rc+re,pH=lt?rh/lt:0,pC=lt?rc/lt:0;
         const pE=Math.max(0,1-pH-pC);
         away[i]+=l*pH;
         if(R){R.base[i]+=l*pC;R.cross[i]+=l*pC;g.leakE[i]+=l*pE;}
@@ -343,25 +353,19 @@ function fieldFor(cfg){
       }
     });
   });
-  // pass 2: "elsewhere" goes to everyone outside the team and its rival, in proportion to their support
+  // No named destination is measured for "elsewhere". Preserve that preference
+  // separately: a tiny remaining solo candidate must not inherit the whole pool,
+  // and removing the last outsider must not redirect it to the rival coalition.
   all.forEach(g=>{
     if(!g.leakE)return;
-    const rec=all.filter(x=>x!==g&&x!==g.rival&&x.members.length);
-    for(let i=0;i<nW;i++){
-      const l=g.leakE[i];if(!l)continue;
-      let tot=0;for(const x of rec)tot+=x.base[i];
-      if(tot>0)for(const x of rec)x.base[i]+=l*x.base[i]/tot;
-      else if(g.rival)g.rival.base[i]+=l;else away[i]+=l;
-    }
+    for(let i=0;i<nW;i++)unallocatedBase[i]+=g.leakE[i];
     g.leakE=null;
   });
   // shares among those who still vote; 'away' = share of would-be voters who stay home
-  for(let i=0;i<nW;i++){let s=0;for(const g of all)s+=g.base[i];if(s>0)for(const g of all){g.base[i]/=s;g.cross[i]/=s;}away[i]=Math.min(0.6,away[i]/((s+away[i])||1));}
+  for(let i=0;i<nW;i++){let s=unallocatedBase[i];for(const g of all)s+=g.base[i];if(s>0){for(const g of all){g.base[i]/=s;g.cross[i]/=s;}unallocatedBase[i]/=s;}away[i]=Math.min(0.6,away[i]/((s+away[i])||1));}
   const others=all.filter(g=>g!==A&&g!==B&&g.members.length);
-  const oBase=new Float64Array(nW);
-  for(let i=0;i<nW;i++){let s=0;for(const g of others)s+=g.base[i];oBase[i]=s;}
-  // each other contestant's fraction of the "others" pool in each ward
-  others.forEach(g=>{g.frac=new Float64Array(nW);for(let i=0;i<nW;i++)g.frac[i]=oBase[i]>0?g.base[i]/oBase[i]:0;});
+  const oBase=new Float64Array(nW),namedOtherBase=new Float64Array(nW);
+  for(let i=0;i<nW;i++){let s=0;for(const g of others)s+=g.base[i];namedOtherBase[i]=s;oBase[i]=s+unallocatedBase[i];}
   // running-mate pull for team A (a pick from outside the polls), as a ward-level swing
   // each contestant's relative poll error (members' errors, independent)
   const memW=(g,ci)=>{const nm=CAND.names[ci],tk=g.ticket;return CAND.target[ci]*(!tk||nm===tk.p?1:(nm===tk.r||nm===tk.ally)?follow:offF);};
@@ -371,7 +375,7 @@ function fieldFor(cfg){
   const oSd=errOf(others);
   const pk=ticketOf(cfg,0).pick,rmBoost=new Float64Array(nW);
   if(pk)for(let i=0;i<nW;i++){const c=WARDS[i].county;rmBoost[i]=((pk.g[GROUP_OF[c]]||0)+((pk.home||{})[c]||0))/100;}
-  f={A,B,others,oBase,oSd,away,rmBoost,key};
+  f={A,B,others,oBase,namedOtherBase,unallocatedBase,oSd,away,rmBoost,key};
   _cfgCache.set(key,f);
   return f;
 }
@@ -416,7 +420,7 @@ function sim(params={},noise=false,shocks=true,capWards=false){
     tv:0,iv:0,ov:0,tfv:0,ts:0,wc:0,oc:new Float64Array(nO)
   }));
   // Active shocks; cluster shocks are defined with `cl`, older ones with `cluster`
-  const shockList=shocks?S.shocks.map(sh=>({sh,cl:sh.cluster||sh.cl})):[];
+  const shockList=shocks&&S.live?S.shocks.map(sh=>({sh,cl:sh.cluster||sh.cl})):[];
   const hasB=F.B&&F.B.members.length>0;
 
   const wardRes=[];
@@ -440,7 +444,10 @@ function sim(params={},noise=false,shocks=true,capWards=false){
     // Team A vs team B vs everyone else, from the fitted candidate field
     let inc=F.A.base[wi]*mA+F.A.cross[wi]*lkN+F.rmBoost[wi]+si+clNoise[w.cl]+ssh+csi+ns+natSwing;
     let opp=hasB?F.B.base[wi]*mB+F.B.cross[wi]*lkN+so-clNoise[w.cl]*0.5-ns*0.4-natSwing:0;
-    let tf_=F.oBase[wi]*mO+tf+stf;
+    // A named outsider's poll error must not amplify the unrelated unallocated pool.
+    const namedOther=Math.max(0,F.namedOtherBase[wi]*mO);
+    const otherBase=namedOther+F.unallocatedBase[wi];
+    let tf_=otherBase+tf+stf;
     // Youth preference: polls already include young voters, so only a change in
     // youth turnout moves the vote. Young voters back team A by `yg` points less
     // than older voters; a bigger youth share among voters shifts that much away from A.
@@ -478,7 +485,11 @@ function sim(params={},noise=false,shocks=true,capWards=false){
     const a=k.ci>=0?agg[k.ci]:null;
     if(a){
       a.tv+=vs;a.iv+=vs*si_;a.ov+=vs*so_;a.tfv+=vs*st_;a.ts+=to;a.wc++;
-      for(let o=0;o<nO;o++)a.oc[o]+=vs*st_*F.others[o].frac[wi];
+      // Positive extra/protest support stays unallocated; negative adjustments
+      // reduce the existing other pool proportionally. Named contestants retain
+      // only their own support, never a share of an unexplained aggregate uplift.
+      const namedScale=otherBase>0?Math.min(1,Math.max(tf_,0)/otherBase):0;
+      for(let o=0;o<nO;o++)a.oc[o]+=vs*Math.max(0,F.others[o].base[wi]*mO)*namedScale/tot;
     }
     if(capWards)wardRes.push({county:w.county,constituency:w.constituency,ward:w.ward,
       voters:w.voters,to,inc:si_,opp:so_,tf:st_,dq:w.dq,vl:w.vl,cl:w.cl});
@@ -486,10 +497,12 @@ function sim(params={},noise=false,shocks=true,capWards=false){
 
   const ctyRes=agg.map(c=>{
     const tv=c.tv||1,i=c.iv/tv,o=c.ov/tv,t=c.tfv/tv;
-    return{...c,to:c.ts/(c.wc||1),i,o,t,
-      ia:i>=0.25,oa:o>=0.25,ta:t>=0.25,
-      lead:i>=o&&i>=t?'inc':o>=t?'opp':'tf',
-      ls:Math.max(i,o,t)};
+    const strongestOther=c.oc.length?Math.max(...c.oc)/tv:0;
+    const unallocated=Math.max(0,t-c.oc.reduce((s,v)=>s+v,0)/tv);
+    return{...c,to:c.tv/(c.pop||1),i,o,t,unallocated,strongestOther,
+      ia:i>=0.25,oa:o>=0.25,ta:strongestOther>=0.25,
+      lead:i>=o&&i>=strongestOther?'inc':o>=strongestOther?'opp':'tf',
+      ls:Math.max(i,o,strongestOther)};
   });
 
   const tot=ctyRes.reduce((a,c)=>({v:a.v+c.tv,i:a.i+c.iv,o:a.o+c.ov,t:a.t+c.tfv}),{v:0,i:0,o:0,t:0});
@@ -498,6 +511,7 @@ function sim(params={},noise=false,shocks=true,capWards=false){
   const others=F.others.map((g,o)=>({idx:o,key:g.key,name:g.name,members:g.members,share:ctyRes.reduce((s,c)=>s+c.oc[o],0)/V}))
     .sort((x,y)=>y.share-x.share);
   const nat={i:tot.i/V,o:tot.o/V,t:tot.t/V,v:tot.v,others,
+    unallocated:Math.max(0,tot.t/V-others.reduce((s,o)=>s+o.share,0)),
     A:{name:F.A.name,members:F.A.members},B:F.B?{name:F.B.name,members:F.B.members}:null};
   return{ctyRes,nat,wardRes};
 }
@@ -507,7 +521,8 @@ function sim(params={},noise=false,shocks=true,capWards=false){
 // result as running it in one go.
 function mcCore(params,n){
   // i = draws attempted, ok = draws that completed; failures are counted and reported
-  let i=0,ok=0,failed=0,lastErr='',iW=0,oW=0,ro=0,iJ=0,oJ=0;
+  let i=0,ok=0,failed=0,lastErr='',iW=0,oW=0,ro=0,iJ=0,oJ=0,unresolved=0,runoffTies=0;
+  const outrightCounts={};
   const iA=[],oA=[],tA=[],r2Turn=[],pairs={},r2Win={};
   const nC=CO.length,cI=Array.from({length:nC},()=>new Float32Array(n)),cO=Array.from({length:nC},()=>new Float32Array(n)),c25=new Uint32Array(nC);
   const gen=S.mcMode==='research'?mulberry32(seedHash(`${S.seed}|${JSON.stringify(params)}|${n}|${S.tf}|${S.si}|${S.so}|${S.ys}|${S.yg}|${S.ub}|${S.uo}|${S.ua}|${S.pollBias}|${S.registerMode}|${S.pollMode}|${S.pollWindow}|${JSON.stringify(S.reg)}|${JSON.stringify(S.rt)}|${JSON.stringify(S.cfg)}`)):null;
@@ -521,17 +536,18 @@ function mcCore(params,n){
             const r=sim(params,true,true,false);
             const i25=r.ctyRes.filter(c=>c.i>=0.25).length;
             const o25=r.ctyRes.filter(c=>c.o>=0.25).length;
-            const iP=r.nat.i>0.50&&i25>=CTY_N;
-            const oP=r.nat.o>0.50&&o25>=CTY_N;
-            if(iP)iW++;else if(oP)oW++;else{
+            const winner=firstRoundWinner(r),iP=winner==='inc',oP=winner==='opp';
+            if(winner){outrightCounts[winner]=(outrightCounts[winner]||0)+1;if(iP)iW++;if(oP)oW++;}
+            else if(r2pair(r.nat).available){
               ro++;
               // which two finish top in this draw, and who wins round two: everyone
               // else follows their candidates' loyalties, with a national shift each run
               const r2=r2sim(r.ctyRes,r.nat,'aff',true);
               const key=[r2.a,r2.b].sort().join('|');
               pairs[key]=(pairs[key]||0)+1;
-              r2Win[r2.winner]=(r2Win[r2.winner]||0)+1;r2Turn.push(r2.turnoutRatio);
-            }
+              if(r2.winner)r2Win[r2.winner]=(r2Win[r2.winner]||0)+1;else runoffTies++;
+              r2Turn.push(r2.turnoutRatio);
+            }else unresolved++;
             if(iP)iJ++;if(oP)oJ++;
             iA.push(r.nat.i);oA.push(r.nat.o);tA.push(r.nat.t);
             r.ctyRes.forEach((c,j)=>{cI[j][ok]=c.i;cO[j][ok]=c.o;if(c.i>=0.25)c25[j]++;});
@@ -545,7 +561,8 @@ function mcCore(params,n){
       // pairs / r2Win are shares of the run-off draws only
       const norm=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,ro?v/ro:0]));
       const d=ok||1;
-      return{iW:iW/d,oW:oW/d,ro:ro/d,iJ:iJ/d,oJ:oJ/d,pairs:norm(pairs),r2Win:norm(r2Win),failed,lastErr,r2TurnLo:r2Turn.length?qntl(r2Turn,.1):null,r2TurnMed:r2Turn.length?qntl(r2Turn,.5):null,r2TurnHi:r2Turn.length?qntl(r2Turn,.9):null,
+      const outright=Object.fromEntries(Object.entries(outrightCounts).map(([k,v])=>[k,v/d]));
+      return{iW:iW/d,oW:oW/d,otherW:Object.entries(outright).filter(([k])=>k!=='inc'&&k!=='opp').reduce((s,[,v])=>s+v,0),outright,unresolved:unresolved/d,ro:ro/d,iJ:iJ/d,oJ:oJ/d,pairs:norm(pairs),r2Win:norm(r2Win),r2Tie:ro?runoffTies/ro:0,failed,lastErr,r2TurnLo:r2Turn.length?qntl(r2Turn,.1):null,r2TurnMed:r2Turn.length?qntl(r2Turn,.5):null,r2TurnHi:r2Turn.length?qntl(r2Turn,.9):null,
         iMed:qntl(iA,.5),oMed:qntl(oA,.5),tMed:qntl(tA,.5),
         iLo:qntl(iA,.1),iHi:qntl(iA,.9),oLo:qntl(oA,.1),oHi:qntl(oA,.9),
         // per county: 80% range of each main side's share, and how often A clears 25%
@@ -558,7 +575,7 @@ function mcCore(params,n){
 // Spread of team A's first-round share across the preset line-ups: political
 // (structural) uncertainty, not a probability interval.
 function structuralSummary(){
-  const vals=SCENS.map(sc=>{const r=sim({...sc.p,cfg:sc.cfg},false,false,false);return{id:sc.id,title:sc.t,i:r.nat.i,o:r.nat.o,t:r.nat.t};});
+  const vals=activeScenarios().map(sc=>{const r=sim(scenarioParams(sc),false,false,false);return{id:sc.id,title:sc.t,i:r.nat.i,o:r.nat.o,t:r.nat.t};});
   const inc=vals.map(x=>x.i),opp=vals.map(x=>x.o);
   return{values:vals,iLo:Math.min(...inc),iHi:Math.max(...inc),oLo:Math.min(...opp),oHi:Math.max(...opp)};
 }
@@ -577,9 +594,11 @@ function mcProgressive(onDone){
 // "others" key ('t2','t3' for teams C/D, 's<n>' for a solo candidate).
 function blocName(k,nat=S.res&&S.res.nat){
   const cfg=S.cfg;
+  if(k==null)return 'No named winner';
   if(k==='inc')return cfg.teams[0]||'Team A';
   if(k==='opp')return cfg.teams[1]||'Team B';
   if(k==='tf')return 'Others';
+  if(k==='unallocated')return 'Unallocated preferences';
   const o=nat&&nat.others&&nat.others.find(x=>x.key===k);
   return o?o.name:'Others';
 }
@@ -588,13 +607,25 @@ function topOther(nat){return nat.others&&nat.others[0]||null;}
 // badge class for a side: team hues identify sides (never red/green, which mean state)
 function badgeFor(k){return k==='inc'?'b-ta':k==='opp'?'b-tb':k==='t2'?'b-tc':k==='t3'?'b-td':'b-to';}
 // Art. 138(5): the run-off is between the two candidates with the most votes in
-// round one: team A, team B, or the largest other team/solo candidate.
+// round one, ranked across every named team and solo candidate.
 function r2pair(nat){
-  const x=topOther(nat);
-  const c=[['inc',nat.i],['opp',nat.B&&nat.B.members.length?nat.o:-1]];
-  if(x)c.push([x.key,x.share]);
+  const c=[['inc',nat.i]];
+  if(nat.B&&nat.B.members.length)c.push(['opp',nat.o]);
+  for(const x of nat.others||[])c.push([x.key,x.share]);
   const order=c.sort((p,q)=>q[1]-p[1]).map(p=>p[0]);
-  return{a:order[0],b:order[1],e:order[2]||'tf'};
+  return{a:order[0],b:order[1]||null,e:order[2]||'tf',available:order.length>=2};
+}
+function firstRoundWinner(r){
+  const n=r.nat,contenders=[{key:'inc',share:n.i,county:c=>c.i}];
+  if(n.B&&n.B.members.length)contenders.push({key:'opp',share:n.o,county:c=>c.o});
+  for(const x of n.others||[])contenders.push({key:x.key,share:x.share,county:c=>(c.oc?.[x.idx]||0)/(c.tv||1)});
+  return contenders.find(x=>x.share>0.5&&r.ctyRes.filter(c=>x.county(c)>=0.25).length>=CTY_N)?.key||null;
+}
+function mostLikelyOutcome(mc_){
+  const choices=[{type:'runoff',key:null,p:mc_.ro||0},{type:'unresolved',key:null,p:mc_.unresolved||0}];
+  const outright=mc_.outright||{inc:mc_.iW||0,opp:mc_.oW||0};
+  for(const [key,p] of Object.entries(outright))choices.push({type:'outright',key,p});
+  return choices.sort((a,b)=>b.p-a.p)[0];
 }
 // Run-off transfers: voters whose candidate is out split 70/30 toward the
 // finalist they lean to, or 50/50 with no lean. (Replaces the v5 regional
@@ -615,13 +646,14 @@ const R2_FINALIST_TURNOUT_SD=0.04,R2_TRANSFER_TURNOUT_SD=0.07;
 function contestantMembers(k,nat){return k==='inc'?(nat.A?.members||[]):k==='opp'?(nat.B?.members||[]):((nat.others||[]).find(o=>o.key===k)?.members||[]);}
 function contestantToA(k,a,b,grp,nat,shock){
   let w=0,x=0;contestantMembers(k,nat).forEach(ci=>{const t=CAND.target[ci]||0;w+=t;x+=t*runoffIncShare(CAND.names[ci],grp);});
-  const inc=w?x/w:0.2,mean=a==='inc'?inc:b==='inc'?1-inc:0.5;
+  const inc=w?x/w:0.5,mean=a==='inc'?inc:b==='inc'?1-inc:0.5;
   return clamp(mean+shock,0.03,0.97);
 }
 function leanRate(){return R2_LEAN;}
 // dir: 'aff' (model), 'toA' (everyone else leans 70/30 to the leader), 'toB' (to the runner-up), 'spl' (even).
 function r2sim(ctyRes,nat,dir='aff',noise=false){
-  const {a,b,e}=r2pair(nat);
+  const {a,b,e,available}=r2pair(nat);
+  if(!available)return{a,b,e,available:false,status:'insufficient_named_contestants',r2cty:[],shareA:null,shareB:null,winner:null,dir,votesA:0,votesB:0,turnoutRatio:null,r2iN:null};
   const others=nat.others||[];
   const keys=['inc',...(nat.B&&nat.B.members.length?['opp']:[]),...others.map(o=>o.key)];
   const shock=Object.fromEntries(keys.map(k=>[k,noise?rng()*R2_SD:0]));
@@ -645,21 +677,22 @@ function r2sim(ctyRes,nat,dir='aff',noise=false){
     ra+=rest*pr;rb+=rest*(1-pr);
     const t=ra+rb||1;aV+=ra;bV+=rb;
     const r2a=ra/t;
-    return{...c,r2a,r2lead:r2a>=0.5?a:b};
+    return{...c,r2a,r2lead:Math.abs(r2a-0.5)<1e-12?null:r2a>0.5?a:b};
   });
   const shareA=aV/((aV+bV)||1),r1Votes=ctyRes.reduce((s,c)=>s+c.tv,0);
   // Art. 138(7): most votes wins the run-off; no county-spread test in round two.
-  const winner=shareA>=0.5?a:b;
-  return{a,b,e,r2cty,shareA,shareB:1-shareA,winner,dir,votesA:aV,votesB:bV,turnoutRatio:(aV+bV)/(r1Votes||1),
+  const winner=Math.abs(shareA-0.5)<1e-12?null:shareA>0.5?a:b;
+  return{a,b,e,available:true,r2cty,shareA,shareB:1-shareA,winner,dir,votesA:aV,votesB:bV,turnoutRatio:(aV+bV)/(r1Votes||1),
     r2iN:a==='inc'?shareA:b==='inc'?1-shareA:null};
 }
 
 function ff(nat){
+  const named=[{key:'inc',share:nat.i},...(nat.B?.members.length?[{key:'opp',share:nat.o}]:[]),...(nat.others||[])].sort((a,b)=>b.share-a.share);
   return{
     tbi:Math.max(0,(nat.i-0.50)+0.005),
     tbo:Math.max(0,(nat.o-0.50)+0.005),
     cur:nat.t,ia:nat.i>0.50,oa:nat.o>0.50,
-    forced:nat.i<0.50&&nat.o<0.50
+    nationalLeader:named[0]?.key||'inc',forced:!named.some(c=>c.share>0.50)
   };
 }
 
@@ -674,15 +707,19 @@ function tipPts(ctyRes){
    .sort((a,b)=>Math.abs(a.ig)-Math.abs(b.ig));
 }
 
+function countyNamedMargin(c){
+  const shares=[c.i,c.o,...Array.from(c.oc||[],v=>v/(c.tv||1))].sort((a,b)=>b-a);
+  return shares[0]-(shares[1]||0);
+}
 function disRisk(ctyRes){
-  const close=ctyRes.filter(c=>Math.abs(c.ls-0.50)<=0.06||Math.abs(c.i-0.25)<=0.04);
+  const close=ctyRes.filter(c=>countyNamedMargin(c)<=0.06);
   const byC={};close.forEach(c=>{byC[c.cluster]=(byC[c.cluster]||0)+1;});
   const top=Object.entries(byC).sort((a,b)=>b[1]-a[1])[0]||['—',0];
   const conc=close.length>0?top[1]/close.length:0;
   const ldq=ctyRes.filter(c=>c.dq==='low').length;
-  const margs=close.map(c=>Math.abs(c.ls-0.5)).sort((a,b)=>a-b);
+  const margs=ctyRes.map(countyNamedMargin).sort((a,b)=>a-b);
   const minM=margs.length?margs[0]:0.15; // a true 0.0 margin must not read as "no close counties"
-  // Calibrated components with real dynamic range
+  // Heuristic sensitivity components; not an empirically calibrated dispute probability
   const mScore=Math.max(0,(0.15-minM)/0.15)*35;
   const cScore=Math.min(close.length,8)*4;
   const kScore=conc*18;
@@ -709,11 +746,11 @@ function implTxt(res,mc_){
   const{nat,ctyRes}=res;
   // Three consequences, not a recap: the figures themselves are on the cards above.
   const out=[];
-  const lead=nat.i>=nat.o?'inc':'opp',L=blocName(lead),short=Math.max(0,0.5-Math.max(nat.i,nat.o));
-  if(mc_.ro>0.60)
-    out.push(`Nobody reaches 50% plus one, so a run-off is the most likely ending. ${L} would need about ${fmtVotes(short*nat.v)} more votes to win in round one.`);
-  else if(Math.max(mc_.iW,mc_.oW)>0.45)
-    out.push(`${blocName(mc_.iW>=mc_.oW?'inc':'opp')} can win in round one, but only if both tests hold: over half the votes and 25% in 24 counties.`);
+  const lead=ff(nat).nationalLeader,L=blocName(lead),level=lead==='inc'?nat.i:lead==='opp'?nat.o:(nat.others||[]).find(x=>x.key===lead)?.share||0,short=Math.max(0,0.5-level),common=mostLikelyOutcome(mc_);
+  if(common.type==='runoff')
+    out.push(`A run-off is the most common simulated outcome.${short>0?` ${L} is about ${fmtVotes(short*nat.v)} votes short of 50% at the current vote total.`:''}`);
+  else if(common.type==='outright')
+    out.push(`${blocName(common.key)} can win in round one, but only if both tests hold: over half the votes and 25% in 24 counties.`);
   else
     out.push(`This is too close to call: small changes in turnout or alliances decide whether there is a run-off.`);
 
@@ -725,7 +762,8 @@ function implTxt(res,mc_){
     :`${blocName('inc')} clears the 25% line across ${vulnCl}, so the 24-county test is not the obstacle.`);
 
   const ra=r2sim(ctyRes,nat,'toA'),rb=r2sim(ctyRes,nat,'toB'),E=blocName(ra.e);
-  out.push(ra.winner===rb.winner
+  if(!ra.available)out.push('A run-off comparison needs at least two named contestants.');
+  else out.push(ra.winner&&ra.winner===rb.winner
     ?`If it goes to a run-off, ${blocName(ra.winner)} wins it whichever way ${E}'s and the smaller candidates' voters lean.`
     :`If it goes to a run-off, ${E}'s voters decide it: the side they lean to wins round two.`);
   return out;
@@ -856,7 +894,7 @@ function rKPIs(r,mc_,dr,f,i25){
     <div id="kpiDots"></div>
   </div>
   <div class="kpi kpi-dis">
-    <div class="kpi-l">Dispute risk <span class="kpi-hint">${Math.round(dr.score)}/100</span></div>
+    <div class="kpi-l">Dispute sensitivity <span class="kpi-hint">${Math.round(dr.score)}/100</span></div>
     <div id="kpiMargins"></div>
   </div>`;
   VZ.outcomes($('#kpiDots'),mc_);
@@ -919,6 +957,11 @@ function rTornado(nat){
 function rRunoff(r,mc_){
   const{nat,ctyRes}=r,f=ff(nat);
   if($('#roKpis'))$('#roKpis').innerHTML='';
+  if(!r2pair(nat).available){
+    $('#roScens').innerHTML='<p class="note">A run-off comparison needs at least two named contestants. Add another team or solo candidate.</p>';
+    for(const id of ['roFlow','roCtbl','ffDetail'])if($('#'+id))$('#'+id).innerHTML='';
+    return;
+  }
   // Run-off pairing = actual top two in round one (Art. 138(5))
   const pr=r2pair(nat),A=blocName(pr.a),B=blocName(pr.b),E=blocName(pr.e);
   const BC=new Proxy({},{get:(_,k)=>VZ.ink(k)});
@@ -930,7 +973,7 @@ function rRunoff(r,mc_){
   const pairP=(mc_.pairs||{})[[pr.a,pr.b].sort().join('|')]||0;
   $('#roScens').innerHTML=`<div class="ro-pair"><span class="ro-pair-l eyebrow">Run-off pairing</span>
       <b style="color:${BC[pr.a]}">${A}</b> <span class="ro-pair-s">${pct(sh(pr.a))}</span> vs <b style="color:${BC[pr.b]}">${B}</b> <span class="ro-pair-s">${pct(sh(pr.b))}</span>
-      <span class="ro-pair-e">${E} comes third with ${pct(sh(pr.e))}.${mc_.ro>0?` This pairing comes up in ${pct(pairP,0)} of simulated run-offs.`:''}</span></div>`+
+      <span class="ro-pair-e">${pr.e!=='tf'?`${E} comes third with ${pct(sh(pr.e))}.`:'No third named contestant.'}${nat.unallocated>0.0005?` ${pct(nat.unallocated)} remains unallocated and is not a finalist.`:''}${mc_.ro>0?` This pairing comes up in ${pct(pairP,0)} of simulated run-offs.`:''}</span></div>`+
   dirs.map(d=>{
     const ro=r2sim(ctyRes,nat,d.k);
     const carriedA=ro.r2cty.filter(c=>c.r2lead===ro.a).length;
@@ -939,7 +982,7 @@ function rRunoff(r,mc_){
       <div class="ro-val" style="color:${BC[ro.winner]}">${pct(Math.max(ro.shareA,ro.shareB))}</div>
       <div class="ro-sub">${A} ${pct(ro.shareA)} · ${B} ${pct(ro.shareB)} · ${A} leads in ${carriedA} of 47 counties</div>
       <div class="pbar"><div class="pf" style="width:${pct(ro.shareA,0)};background:${VZ.col(ro.a)}"></div></div>
-      <div><span class="b ${ro.winner==='inc'?'b-ta':ro.winner==='opp'?'b-tb':'b-to'}">${blocName(ro.winner)} wins</span></div>
+      <div><span class="b ${ro.winner==='inc'?'b-ta':ro.winner==='opp'?'b-tb':'b-to'}">${ro.winner?blocName(ro.winner)+' wins':'Tied; no winner assigned'}</span></div>
     </div>`;
   }).join('')+(mc_.r2TurnLo!=null?`<div class="note u-fs12">Run-off turnout/remobilisation is an uncalibrated sensitivity: deterministic views keep round-one turnout neutral; simulations allow correlated finalist and transfer-voter turnout to vary. Simulated round-two turnout is typically ${pct(mc_.r2TurnLo,0)}–${pct(mc_.r2TurnHi,0)} of round one (80% range).</div>`:'');
 
@@ -958,7 +1001,7 @@ function rRunoff(r,mc_){
   $('#ffDetail').innerHTML=`<div class="g3">
     <div><div class="kpi-l">${A} + ${B}</div><div class="stat-v">${pct(nat.i+nat.o)}</div></div>
     <div><div class="kpi-l">Everyone else</div><div class="stat-v">${pct(nat.t)}</div></div>
-    <div><div class="kpi-l">Result</div>${f.forced?'<span class="b b-a">Run-off: nobody above 50%</span>':f.ia?`<span class="b b-ta">${blocName('inc')} above 50%</span>`:`<span class="b b-tb">${blocName('opp')} above 50%</span>`}</div>
+    <div><div class="kpi-l">National threshold</div>${f.forced?'<span class="b b-a">No named contestant above 50%</span>':`<span class="b ${badgeFor(f.nationalLeader)}">${blocName(f.nationalLeader)} above 50%</span>`}</div>
   </div>`;
 }
 
@@ -967,7 +1010,7 @@ function rTipping(r,f,i25){
   VZ.threshold($('#tipStrip'),r.ctyRes);
   // the force-a-run-off question is one sentence under the strip (it used to be two tiles saying the same thing)
   const cap=$('#tipStrip .mstrip-cap');
-  if(cap)cap.insertAdjacentHTML('beforeend',` ${f.forced?'Nobody is above 50% nationally, so a run-off is already likely.':f.ia?`${mapEsc(A)} is above 50%; everyone else would need ${pct(f.tbi+f.cur)} together to force a run-off.`:`${mapEsc(blocName('opp'))} is above 50% nationally.`}`);
+  if(cap)cap.insertAdjacentHTML('beforeend',` ${f.forced?'No named contestant is above 50% nationally.':`${mapEsc(blocName(f.nationalLeader))} is above 50% nationally; the county-spread test also applies.`}`);
 
   const below=tip.filter(t=>t.ig>0),marg=tip.filter(t=>t.ig<=0&&t.ig>-0.05);
   $('#p24').innerHTML=`<div class="g3">
@@ -988,7 +1031,7 @@ function rTipping(r,f,i25){
     </div>
   </div>`;
 
-  $('#tipTbl').innerHTML=`<thead><tr><th>County</th><th class="r">${mapEsc(A)}</th><th>Gap to 25%</th><th class="r">Votes needed</th><th class="r" title="Share of simulations in which this county gives team A 25% or more">25%+ in</th><th class="r opt">80% range</th><th>Region</th><th class="r opt">B</th><th class="r opt">Others</th><th class="opt">2017→2022</th><th class="opt">Data quality</th></tr></thead>
+  $('#tipTbl').innerHTML=`<thead><tr><th>County</th><th class="r">${mapEsc(A)}</th><th>Gap to 25%</th><th class="r">Votes to reallocate</th><th class="r" title="Share of simulations in which this county gives team A 25% or more">25%+ in</th><th class="r opt">80% range</th><th>Region</th><th class="r opt">B</th><th class="r opt">Others</th><th class="opt">2017→2022</th><th class="opt">Data quality</th></tr></thead>
   <tbody>${tip.length?tip.map(t=>{
     const gc=t.ig>0.04?'b-r':t.ig>0?'b-a':t.ig>-0.04?'b-gr':'b-m';
     const hist=CM.get(t.name);
@@ -1026,12 +1069,12 @@ function rScen(){
   // matter: cache so slider moves stay fast.
   const key=JSON.stringify([S.seed,S.reg,S.registerMode,S.pollMode,S.pollWindow,S.pollBias,S.ub,S.uo,S.ua]);
   if(rScen._key!==key){rScen._key=key;rScen._res=null;}
-  const results=rScen._res||(rScen._res=SCENS.map(sc=>{
-    const p={...sc.p,cfg:sc.cfg};
+  const results=rScen._res||(rScen._res=activeScenarios().map(sc=>{
+    const p=scenarioParams(sc);
     const r=sim(p,false,false,false);
     const i25=r.ctyRes.filter(c=>c.i>=0.25).length;
     const o25=r.ctyRes.filter(c=>c.o>=0.25).length;
-    let iW=0,oW=0;
+    let iW=0,oW=0,unresolved=0;const counts={};
     const prev=RNG_SOURCE;
     RNG_SOURCE=mulberry32(seedHash(`${S.seed}|${sc.id}`));
     try{
@@ -1039,15 +1082,19 @@ function rScen(){
         const mr=sim(p,true,false,false);
         const mi25=mr.ctyRes.filter(c=>c.i>=0.25).length;
         const mo25=mr.ctyRes.filter(c=>c.o>=0.25).length;
-        if(mr.nat.i>0.5&&mi25>=CTY_N)iW++;else if(mr.nat.o>0.5&&mo25>=CTY_N)oW++;
+        const winner=firstRoundWinner(mr);
+        if(winner){counts[winner]=(counts[winner]||0)+1;if(winner==='inc')iW++;if(winner==='opp')oW++;}
+        else if(!r2pair(mr.nat).available)unresolved++;
       }
     }finally{RNG_SOURCE=prev;}
-    const ro=1-(iW+oW)/N_SC;
+    const outright=Object.fromEntries(Object.entries(counts).map(([k,v])=>[k,v/N_SC]));
+    const ro=1-Object.values(outright).reduce((s,v)=>s+v,0)-unresolved/N_SC;
     // outcome chip: the winner's team hue, or amber (watch) for a run-off
-    const outcome=iW/N_SC>=0.5?['b-ta',`${sc.cfg.teams[0]} wins outright`]:oW/N_SC>=0.5?['b-tb',`${sc.cfg.teams[1]} wins outright`]:['b-a','Run-off'];
+    const common=mostLikelyOutcome({ro,outright,unresolved:unresolved/N_SC});
+    const outcome=common.type==='runoff'?['b-a','Run-off']:common.type==='unresolved'?['b-m','Incomplete line-up']:[badgeFor(common.key),`${blocName(common.key,r.nat)} wins outright`];
     return{...sc,r,i25,o25,n:r.nat,iW:iW/N_SC,oW:oW/N_SC,ro,outcome};
   }));
-  const active=SCENS.find(sc=>JSON.stringify(sc.cfg)===JSON.stringify(S.cfg)&&Object.entries(sc.p).every(([k,v])=>JSON.stringify(S[k])===JSON.stringify(v)));
+  const active=activeScenarios().find(sc=>JSON.stringify(sc.cfg)===JSON.stringify(S.cfg)&&Object.entries(scenarioParams(sc)).filter(([k])=>k!=='cfg').every(([k,v])=>JSON.stringify(S[k])===JSON.stringify(v)));
   const ps=$('#presetSelect');
   if(ps){
     if(!ps.options.length)ps.innerHTML=SCENS.map(s=>`<option value="${s.id}">${s.tier}</option>`).join('')+'<option value="">Custom (your own settings)</option>';
@@ -1174,10 +1221,11 @@ function renderTickets(tks){
 }
 // Copy a preset into the live settings (sliders + political context)
 function applyScenario(id){
-  const sc=SCENS.find(s=>s.id===id);if(!sc)return;
-  Object.assign(S,JSON.parse(JSON.stringify(sc.p)));S.cfg=JSON.parse(JSON.stringify(sc.cfg));
+  const sc=activeScenarios().find(s=>s.id===id);if(!sc)return;
+  Object.assign(S,JSON.parse(JSON.stringify(scenarioParams(sc))));S.live=false;S.shocks=[];setLive(false);
   if(!S.rt)S.rt={...RT_ZERO};
-  ['tf','si','so','ys','yg','ub'].forEach(k=>{const el=$('#sl-'+k);if(el&&S[k]!=null)el.value=S[k];});
+  ['tf','si','so','ys','yg','ub','uo','ua'].forEach(k=>{const el=$('#sl-'+k);if(el&&S[k]!=null)el.value=S[k];});
+  if($('#pollBiasSelect'))$('#pollBiasSelect').value=S.pollBias?'on':'off';
   syncRegionSliders();
   syncRegimeUI();updateLabels();if(typeof renderTeams==='function')renderTeams();renderAll();rShockLog();
 }
@@ -1304,7 +1352,7 @@ function mapRunoffSensitivity(c){
   const tfForce=Math.min(45,tfWeight*2.4);
   return clamp(close+tfForce+(c.cluster==='Mt Kenya'?8:0),0,100);
 }
-function mapLeadMargin(c){const arr=[c.i,c.o,c.t].sort((a,b)=>b-a);return (arr[0]-arr[1])*100;}
+function mapLeadMargin(c){const arr=[c.i,c.o,c.strongestOther??c.t].sort((a,b)=>b-a);return (arr[0]-arr[1])*100;}
 function buildVWMapRows(ctyRes){
   return (ctyRes||[]).map(c=>{
     const hist=CM.get(c.name)||{};
@@ -1373,9 +1421,9 @@ function dlBlob(content,filename,type){const a=document.createElement('a');a.hre
 function rDispute(ctyRes,dr){
   VZ.margins($('#disStrip'),ctyRes,{w:760,h:110,r:5});
   $('#disKpis').innerHTML=`
-  <div class="kpi"><div class="kpi-l">Risk score</div>
+  <div class="kpi"><div class="kpi-l">Scenario sensitivity score</div>
     <div class="kpi-v ${dr.score>60?'vr':dr.score>35?'va':'vgr'}">${Math.round(dr.score)}</div>
-    <div class="kpi-d">${dr.score>60?'High':'Moderate'}</div></div>
+    <div class="kpi-d">${dr.score>60?'High':'Moderate'} · heuristic, not a probability</div></div>
   <div class="kpi"><div class="kpi-l">Where the close counties are</div>
     <div class="kpi-v ${dr.conc>0.60?'vr':dr.conc>0.40?'va':'vgr'}">${dr.tc}<span class="kpi-hint">&nbsp;of ${dr.n}</span></div>
     <div class="kpi-d">close counties are in <strong>${dr.top}</strong></div></div>
@@ -1384,7 +1432,7 @@ function rDispute(ctyRes,dr){
     <div class="kpi-d">${dr.n} counties are within 6 points</div></div>`;
 
   // method note: analyst view only
-  $('#disNarr').innerHTML=`<strong>How this is scored.</strong> ${dr.n} counties sit within the petition margin; the closest is ${pct(dr.minM)}. ${dr.conc>0.60?`${pct(dr.conc,0)} of them are in ${dr.top}, and close results bunched in one region make a petition easier to argue. `:''}${dr.score>55?'For comparison, the 2017 petition was filed with wider national margins.':''}`;
+  $('#disNarr').innerHTML=`<strong>How this is scored.</strong> ${dr.n} counties have a leading-contestant gap of at most 6 points; the closest is ${pct(dr.minM)}. ${dr.conc>0.60?`${pct(dr.conc,0)} of them are in ${dr.top}, and close results bunched in one region make a petition easier to argue. `:''}${dr.score>55?'For comparison, the 2017 petition was filed with wider national margins.':''}`;
 
   $('#disClust').innerHTML=Object.entries(dr.byC).sort((a,b)=>b[1]-a[1]).map(([cl,n])=>`
   <div class="fb u-row">
@@ -1394,10 +1442,10 @@ function rDispute(ctyRes,dr){
   </div>`).join('')||'<div class="u-meta">No close counties at current scenario.</div>';
 
   $('#disTbl').innerHTML=`<thead><tr><th>County</th><th>Lead</th><th>Margin</th><th class="r">A</th><th class="r">B</th><th>Region</th><th class="opt">Data quality</th><th class="opt">Volatility</th></tr></thead>
-  <tbody>${dr.close.sort((a,b)=>Math.abs(a.ls-0.5)-Math.abs(b.ls-0.5)).map(c=>`<tr>
+  <tbody>${dr.close.sort((a,b)=>countyNamedMargin(a)-countyNamedMargin(b)).map(c=>`<tr>
     <td class="u-strong">${c.name}</td>
     <td><span class="b ${badgeFor(c.lead==='tf'?'x':c.lead)}">${c.lead==='inc'?'A':c.lead==='opp'?'B':'Other'}</span></td>
-    <td><span class="b ${Math.abs(c.ls-0.5)<0.03?'b-r':'b-a'}">${pct(Math.abs(c.ls-0.5))}</span></td>
+    <td><span class="b ${countyNamedMargin(c)<0.03?'b-r':'b-a'}">${pct(countyNamedMargin(c))}</span></td>
     <td class="r c-team-a">${pct(c.i)}</td><td class="r c-team-b">${pct(c.o)}</td>
     <td class="c-muted">${c.cluster}</td>
     <td class="opt"><span class="b ${c.dq==='high'?'b-gr':c.dq==='medium'?'b-m':'b-a'}">${c.dq}</span></td>
@@ -1492,7 +1540,7 @@ function rIntel(){
     <div class="u-meta u-lh-snug">${r.e}</div>
   </div>`).join('');
 
-  $('#methNotes').innerHTML=`<strong>How it works</strong><br>Each candidate's support comes from validated national polls weighted by recency, sample size and pollster quality (candidates with few polls are pulled toward a small prior; held-out polls only enter the optional all-polls sensitivity) and is spread across Kenya's 1,450 IEBC wards, weighted by each ward's 2022 register (IEBC Gazette Notice 7290) and each constituency's 2022 turnout, using their home regions and each constituency's 2022 presidential result (IEBC Forms 34B). Supporters who don't follow their candidate follow candidate-by-region priors, crossing more where the other side is locally strong. In a run-off, each eliminated candidate's voters split by candidate-by-region priors, with a separate shock for each in every simulation. Registered voters follow the selected register scenario. Young voters back team A less than older voters, which matters when youth turnout changes. Teams add up their members' support, minus supporters who don't follow. The model then runs the election hundreds of times with random polling error. An outright win needs over 50% nationally and 25% in 24 counties; otherwise the top two go to a run-off, won by most votes. This is a scenario tool, not a forecast.`;
+  $('#methNotes').innerHTML=`<strong>How it works</strong><br>Each candidate's support comes from the selected national polling window and source view weighted by recency, sample size and pollster quality (candidates with few polls are pulled toward a small prior; held-out polls only enter the optional all-polls sensitivity) and is spread across Kenya's 1,450 IEBC wards, weighted by each ward's 2022 register (IEBC Gazette Notice 7290) and each constituency's 2022 turnout, using their home regions and each constituency's 2022 presidential result (IEBC Forms 34B). Supporters who don't follow their candidate follow candidate-by-region priors, crossing more where the other side is locally strong. Preferences with no named recipient stay unallocated; they are never automatically assigned to a tiny solo candidate or the rival team. In a run-off, each eliminated candidate's voters split by candidate-by-region priors, with a separate shock for each in every simulation. Registered voters follow the selected register scenario. Young voters back team A less than older voters, which matters when youth turnout changes. Teams add up their members' support, minus supporters who don't follow. The model then runs the election hundreds of times with random polling error. An outright win needs over 50% nationally and 25% in 24 counties; otherwise the top two go to a run-off, won by most votes. This is a scenario tool, not a forecast.`;
 
   // small multiples: one bar per poll, split by the current teams
   const sm=$('#pollsSM');
@@ -1535,31 +1583,39 @@ function rShockLog(){
     ?S.shLog.map(l=>`<div class="log-line">
       <span class="c-muted">[${l.ts}]</span> <span class="c-ink">${l.e}</span>
       <span class="c-muted"> → ${l.d}</span></div>`).join('')
-    :'<span class="c-muted">No events yet. Add one here, or turn on test events in the header.</span>';
+    :'<span class="c-muted">No events yet. Adding an event enables test mode; switching test events off restores the central result.</span>';
   const h=$('#shLog');if(h&&!h.previousElementSibling?.classList?.contains('sandbox-note'))h.insertAdjacentHTML('beforebegin','<p class="hint sandbox-note">Hypothetical sandbox: event effects are made-up sizes for testing how sensitive the result is. They are not measured, and the central result never includes them.</p>');
 }
 
 // ═══ EXPORTS ═══
-function dlCSV(kind){
-  const r=S.res;if(!r)return;
-  let rows=[],fn=`vw2027_${kind}.csv`;
+function csvRows(kind,r=S.res){
+  if(!r)return [];
+  let rows=[];
   if(kind==='county'){
-    rows=[['County','Cluster','Voters','Turnout','Inc','Inc≥25','Opp','TF','DQ']];
-    r.ctyRes.forEach(c=>rows.push([c.name,c.cluster,Math.round(c.tv),pct(c.to),pct(c.i),c.ia,pct(c.o),pct(c.t),c.dq]));
+    rows=[['County','Cluster','VotesCast','RegisteredVoters','Turnout','TeamA','TeamA≥25','TeamB','OthersTotal','Unallocated','DQ']];
+    r.ctyRes.forEach(c=>rows.push([c.name,c.cluster,Math.round(c.tv),c.pop,pct(c.to),pct(c.i),c.ia,pct(c.o),pct(c.t),pct(c.unallocated),c.dq]));
   }else if(kind==='ward'){
     rows=[['County','Constituency','Ward','Registered2027','Registered2022_IEBC','Ruto2022_constituency','Odinga2022_constituency','Turnout_est','Inc_est','Opp_est','TF_est','DQ']];
     const v22=new Map(WD.map(w=>[w.co+'|'+w.cs+'|'+w.w,w.v22]));
-    (S.wards||[]).forEach(w=>{const r=R22M.get(w.county+'|'+w.constituency),q=r?r22Share(r):null;rows.push([w.county,w.constituency,w.ward,Math.round(w.voters),v22.get(w.county+'|'+w.constituency+'|'+w.ward)??'',q?pct(q.ru):'',q?pct(q.ra):'',pct(w.to),pct(w.inc),pct(w.opp),pct(w.tf),w.dq]);});
+    (r.wardRes?.length?r.wardRes:S.wards||[]).forEach(w=>{const r=R22M.get(w.county+'|'+w.constituency),q=r?r22Share(r):null;rows.push([w.county,w.constituency,w.ward,Math.round(w.voters),v22.get(w.county+'|'+w.constituency+'|'+w.ward)??'',q?pct(q.ru):'',q?pct(q.ra):'',pct(w.to),pct(w.inc),pct(w.opp),pct(w.tf),w.dq]);});
   }else if(kind==='results2022'){
     rows=[['County','Constituency','Registered2022','Odinga','Ruto','Wajackoyah','Mwaure','Rejected','Check','CountySplitMatchesIndependentSources']];
     const lab={v:'matches official Form 34B total',r:'rescaled to official total',c:'official total; split from county Form 34C figures',s:'swapped back to correct constituency',u:'total not checked; county split checked'};
     const ck=typeof CHECK2022!=='undefined'?new Map(CHECK2022.counties.map(c=>[c.name,c.agree])):new Map();
     R22.forEach(x=>rows.push([x.co,x.cs,x.reg,x.ra,x.ru,x.wj,x.mw,x.rej,lab[x.src]||x.src,ck.has(x.co)?(ck.get(x.co)?'yes':'no'):'']));
   }else if(kind==='tipping'){
-    rows=[['County','Cluster','IncShare','Gap','VotesNeeded','OppShare','TFShare','DQ']];
+    rows=[['County','Cluster','IncShare','Gap','VotesToReallocateAtFixedTotal','OppShare','TFShare','DQ']];
     (S.tip||[]).forEach(t=>rows.push([t.name,t.cl,pct(t.i),pct(t.ig),t.vn,pct(t.o),pct(t.t),t.dq]));
   }
-  const csv=rows.map(r=>r.map(csvE).join(',')).join('\n');
+  if(kind!=='results2022'&&rows.length){
+    rows[0].push('PollWindow','PollSources','RegisterScenario','HypotheticalEvents');
+    for(const row of rows.slice(1))row.push(S.pollWindow,S.pollMode,S.registerMode,S.live?'on':'off');
+  }
+  return rows;
+}
+function dlCSV(kind){
+  const rows=csvRows(kind);if(!rows.length)return;
+  const fn=`vw2027_${kind}.csv`,csv=rows.map(r=>r.map(csvE).join(',')).join('\n');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
   a.download=fn;a.click();URL.revokeObjectURL(a.href);
@@ -1574,20 +1630,22 @@ function regime(k,v){
 // Plain-language verdict in the header: the one thing a visitor needs first
 function rHeadline(r,mc_,i25){
   const el=document.getElementById("verdict");if(!el)return;
-  const n=r.nat;let tone,title;
+  const n=r.nat,outcome=mostLikelyOutcome(mc_);let tone,title;
   // dot tone: the winning team's hue, or amber for a run-off (CSS maps data-tone)
-  if(mc_.ro>=0.5){const pr=r2pair(n);tone="runoff";title=`Run-off likely: ${blocName(pr.a)} vs ${blocName(pr.b)}`;}
-  else if(mc_.iW>=mc_.oW){tone="inc";title=`${blocName("inc")} wins in round one`;}
-  else{tone="opp";title=`${blocName("opp")} wins in round one`;}
-  const p=mc_.ro>=0.5?mc_.ro:Math.max(mc_.iW,mc_.oW);
+  if(outcome.type==='runoff'){const pr=r2pair(n);tone="runoff";title=`Run-off most common: ${blocName(pr.a)} vs ${blocName(pr.b)}`;}
+  else if(outcome.type==='outright'){tone=outcome.key;title=`${blocName(outcome.key)} wins in round one`;}
+  else{tone='runoff';title='Line-up incomplete: outcome unresolved';}
+  const p=outcome.p;
   el.dataset.tone=tone;
-  el.innerHTML=`<span class="v-dot" aria-hidden="true"></span><span class="v-title">${title}</span><span class="v-p" title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${pct(p,0)} if this line-up runs${S.mcPending?' · refining…':''}</span>`;
+  el.innerHTML=`<span class="v-dot" aria-hidden="true"></span><span class="v-title">${mapEsc(title)}</span><span class="v-p" title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${pct(p,0)} if this line-up runs${S.mcPending?' · refining…':''}</span>`;
 }
 function setLive(on){
-  S.live=!!on;S.timer=30;
+  const changed=S.live!==!!on;S.live=!!on;S.timer=30;
+  if(!S.live)S.shocks=[];
   const b=document.getElementById("liveBtn");
   if(b){b.setAttribute("aria-pressed",String(S.live));b.setAttribute('aria-label',S.live?'Hypothetical test events on':'Hypothetical test events off');b.querySelector('.live-txt').textContent=S.live?'Test events on':'Test events';}
   ["#hTimer","#timerDisp","#shBadge"].forEach(s=>{const e=$(s);if(e)e.textContent=S.live?"30s":"paused";});
+  if(changed&&S.res)renderAll();
 }
 // Political-context switches are <button role="switch" data-reg="…">; state lives in S.reg
 function syncRegimeUI(){
@@ -1613,7 +1671,9 @@ function applyTheme(){
 }
 function setTheme(t){S.theme=t;savePref('vw-theme',t);applyTheme();}
 function setViewMode(v){
-  S.viewMode=v;savePref('vw-view',v);updateViewModeLabels();renderAll();
+  S.viewMode=v;savePref('vw-view',v);updateViewModeLabels();
+  // Presentation changes reuse the same simulation, including in unseeded preview.
+  if(S.ctx){S.dirty=new Set(Object.keys(PANE_RENDER));renderPane(document.querySelector('.tbtn.act')?.dataset.t||'cmd');renderGovernanceWidgets();}
 }
 function updateMcModeUI(){
   ITERS=MC_MODES[S.mcMode]||MC_MODES.preview;
@@ -1746,13 +1806,13 @@ function openVwTab(tab){
   if(tab==='report'){renderExecutiveReport();}
 }
 function currentScenarioSettings(){
-  return {mode:S.mcMode,iterations:ITERS,seed:S.seed,viewMode:S.viewMode,theme:S.theme,protestVote:S.tf,incSwing:S.si,oppSwing:S.so,youthSurge:S.ys,followThrough:S.cfg.follow,teams:S.cfg.teams.map((t,i)=>`${t}: ${CAND.names.filter(n=>S.cfg.assign[n]===i).join(', ')||'nobody'}`).join(' · '),riftValley:S.reg.uda};
+  return {mode:S.mcMode,iterations:ITERS,seed:S.seed,viewMode:S.viewMode,theme:S.theme,pollMode:S.pollMode,pollWindow:S.pollWindow,registerMode:S.registerMode,pollBias:S.pollBias,protestVote:S.tf,incSwing:S.si,oppSwing:S.so,youthSurge:S.ys,youthPreferenceGap:S.yg,undecidedBreak:S.ub,undecidedOthers:S.uo,undecidedTurnout:S.ua,regionalTurnout:{...S.rt},followThrough:S.cfg.follow,offTicketFollow:S.cfg.offFollow,leak:{...S.cfg.leak},tickets:JSON.parse(JSON.stringify(S.cfg.tickets||[])),configuration:JSON.parse(JSON.stringify(S.cfg)),testEvents:S.live,activeEvents:JSON.parse(JSON.stringify(S.shocks)),teams:S.cfg.teams.map((t,i)=>`${t}: ${CAND.names.filter(n=>S.cfg.assign[n]===i).join(', ')||'nobody'}`).join(' · '),riftValley:S.reg.uda};
 }
 function qaStatusClass(status){return status==='PASS'?'qa-pass':status==='FAIL'?'qa-fail':'qa-warn';}
 function technicalEngineQA(){
   const r=S.res||sim({},false,true,true);const mapQ=VW_MAP_STATE?.diagnostics||mapDiagnostics(VW_MAP_STATE?.rows||[]);const sharesOk=r.ctyRes.every(c=>Math.abs((c.i+c.o+c.t)-1)<0.002);const ctyOk=r.ctyRes.length===47;const wardOk=(S.wards||r.wardRes||[]).length===WARDS.length;const pollOk=!!S.cfg&&Array.isArray(S.cfg.teams);
   const checks=[
-    ['County result count',ctyOk,`${r.ctyRes.length}/47`],['Simulation draws completed',!(S.mc&&S.mc.failed),S.mc?`${N.format((S.mc.iterations||0)-(S.mc.failed||0))}/${N.format(S.mc.iterations||0)}${S.mc.failed?' · '+S.mc.lastErr:''}`:'—'],['Ward drilldown rows',wardOk,`${(S.wards||r.wardRes||[]).length}/${N.format(WARDS.length)}`],['Shares normalize to 100%',sharesOk,sharesOk?'within tolerance':'check county sums'],['Article 138 uses county vote share',true,'candidate share ≥25%, not turnout'],['Teams configured',pollOk,`${S.cfg.teams.length} teams`],['MC mode configured',!!MC_MODES[S.mcMode],`${S.mcMode} · ${ITERS}`],['Map county data match',(mapQ.count||0)===47,`${mapQ.count||0}/47`],['Map geometry match',(mapQ.boundaryMatched||0)>=45,`${mapQ.boundaryMatched||0}/47`]
+    ['County result count',ctyOk,`${r.ctyRes.length}/47`],['Simulation draws completed',!(S.mc&&S.mc.failed),S.mc?`${N.format((S.mc.iterations||0)-(S.mc.failed||0))}/${N.format(S.mc.iterations||0)}${S.mc.failed?' · '+S.mc.lastErr:''}`:'—'],['Ward drilldown rows',wardOk,`${(S.wards||r.wardRes||[]).length}/${N.format(WARDS.length)}`],['Shares normalize to 100%',sharesOk,sharesOk?'within tolerance':'check county sums'],['Article 138 county flags agree',r.ctyRes.every(c=>c.ia===(c.i>=0.25)&&c.oa===(c.o>=0.25)&&c.ta===(c.strongestOther>=0.25)),'candidate share ≥25%, not turnout'],['Teams configured',pollOk,`${S.cfg.teams.length} teams`],['MC mode configured',!!MC_MODES[S.mcMode],`${S.mcMode} · ${ITERS}`],['Map county data match',(mapQ.count||0)===47,`${mapQ.count||0}/47`],['Map geometry match',(mapQ.boundaryMatched||0)>=45,`${mapQ.boundaryMatched||0}/47`]
   ];
   const fails=checks.filter(x=>!x[1]).length;return {checks,status:fails?'WARNING':'PASS'};
 }
@@ -1770,7 +1830,7 @@ const REPORT_SC_RUNS=150;
 // Re-run the model for one ticket variant: deterministic shares + seeded mini Monte Carlo
 function ticketScenario(mod,ti){
   const cfg=JSON.parse(JSON.stringify(S.cfg));cfg.tickets=cfg.tickets||[];mod(cfg);
-  const key=JSON.stringify([cfg,S.rt,S.tf,S.si,S.so,S.ys,S.yg,S.ub,S.uo,S.ua,S.pollBias,S.reg,S.seed,S.mcMode,S.registerMode,S.pollMode,S.pollWindow,ti]);
+  const key=JSON.stringify([cfg,S.rt,S.tf,S.si,S.so,S.ys,S.yg,S.ub,S.uo,S.ua,S.pollBias,S.reg,S.seed,S.mcMode,S.registerMode,S.pollMode,S.pollWindow,S.live,S.shocks,ti]);
   const C=(ticketScenario._c=ticketScenario._c||new Map());if(C.has(key))return C.get(key);
   if(C.size>80)C.clear();
   const r=sim({cfg},false,true,false),n=r.nat;
@@ -1783,7 +1843,7 @@ function ticketScenario(mod,ti){
 function ticketScenarioMC(res,ti){
   if(res.ro!=null)return res;
   const m=mc({cfg:res.cfg},REPORT_SC_RUNS);
-  res.ro=m.ro;res.win=ti<=1?(ti===0?m.iW+m.ro*(m.r2Win.inc||0):m.oW+m.ro*(m.r2Win.opp||0)):m.ro*(m.r2Win[res.k]||0);
+  res.ro=m.ro;res.win=(m.outright?.[res.k]||0)+m.ro*(m.r2Win[res.k]||0);
   return res;
 }
 function runningMateOptions(ti){
@@ -1806,7 +1866,7 @@ function renderExecutiveReport(){
   if(!VW_MAP_STATE.rows||!VW_MAP_STATE.rows.length)rMap(r.ctyRes);
   const cn=s=>String(s||'').replace("Murang'A","Murang'a").replace('Tharaka - Nithi','Tharaka-Nithi').replace('Elgeyo/Marakwet','Elgeyo-Marakwet');
   const settings=currentScenarioSettings();
-  const pr2=r2pair(n),runoff=mc_.ro>=0.5;
+  const pr2=r2pair(n),outcome=mostLikelyOutcome(mc_),runoff=outcome.type==='runoff';
   const nm=k=>blocName(k);
   const col=k=>VZ.col(k),ink=k=>VZ.ink(k);
   const initials=s=>String(s||'').split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,1).concat(String(s||'').split(/\s+/).slice(-1).map(x=>x[0]||'')).join('').toUpperCase();
@@ -1817,12 +1877,12 @@ function renderExecutiveReport(){
   const othOf=k=>(n.others||[]).find(o=>o.key===k);
   const shareOf=k=>k==='inc'?n.i:k==='opp'?n.o:(othOf(k)||{share:0}).share;
   const c25Of=k=>{const o=othOf(k);return r.ctyRes.filter(c=>(k==='inc'?c.i:k==='opp'?c.o:(o&&c.oc?c.oc[o.idx]/(c.tv||1):0))>=0.25).length;};
-  const winOf=k=>k==='inc'?mc_.iW+mc_.ro*(w.inc||0):k==='opp'?mc_.oW+mc_.ro*(w.opp||0):mc_.ro*(w[k]||0);
+  const winOf=k=>(mc_.outright?.[k]||0)+mc_.ro*(w[k]||0);
 
   // run-off (loyalty default + leans)
   const roV=['aff','toA','spl','toB'].map(d=>({d,res:r2sim(r.ctyRes,n,d)}));
   const roS=roV[0].res,fa=roS.a,fb=roS.b;
-  const carriedA=roS.r2cty.filter(c=>c.r2lead===fa).length;
+  const carriedA=roS.r2cty.filter(c=>c.r2lead===fa).length,carriedB=roS.r2cty.filter(c=>c.r2lead===fb).length;
 
   // ── team tiles (teams first) ──
   const def=S.cfg.defectors||[];
@@ -1832,7 +1892,8 @@ function renderExecutiveReport(){
   const tiles=S.cfg.teams.map((t,ti)=>{
     const k=ticketOf(S.cfg,ti);if(!k.members.length&&!k.pick)return '';
     const key=keyOf(ti),sh=shareOf(key),nc=c25Of(key),wn=winOf(key);
-    const status=key===fa||key===fb?(roS.winner===key?'Wins the run-off':'In the run-off'):'Out after round one';
+    const first=firstRoundWinner(r);
+    const status=key===first?'Clears first-round thresholds':!roS.available?'No run-off comparison':key===fa||key===fb?(roS.winner===key?'Wins run-off sensitivity':'Run-off finalist if needed'):'Outside the top two';
     const pPolls=avgOf(k.p)!=null?`${avgOf(k.p).toFixed(1)}% in polls`:'';
     const rmNote=k.pick?'outside the polls':(k.r&&avgOf(k.r)!=null?`${avgOf(k.r).toFixed(1)}% in polls${def.includes(k.r)&&ti===0?', crossed over':''}`:'');
     const behind=[...(k.ally?[k.ally]:[]),...k.off];
@@ -1849,12 +1910,15 @@ function renderExecutiveReport(){
 
   // ── round one ──
   const field=[{k:'inc',l:nm('inc'),v:n.i}].concat(n.B&&n.B.members.length?[{k:'opp',l:nm('opp'),v:n.o}]:[]).concat((n.others||[]).map(o=>({k:o.key,l:o.name,v:o.share}))).sort((a,b)=>b.v-a.v);
+  const leadingContestant=field[0];
+  if(n.unallocated>1e-12)field.push({k:'unallocated',l:'Unallocated preferences',v:n.unallocated});
+  field.sort((a,b)=>b.v-a.v);
   let x=0;const r1=field.map(c=>{const s=`<i style="--x:${x};--w:${c.v};background:${col(c.k)}"></i>`;x+=c.v;return s;}).join('');
   const i25=c25Of('inc'),o25=c25Of('opp');
 
   // ── where it is decided ──
   const topTip=(S.tip||tipPts(r.ctyRes)).slice(0,5);
-  const topDis=dr.close.slice().sort((a,b)=>Math.abs(a.ls-0.5)-Math.abs(b.ls-0.5)).slice(0,5);
+  const topDis=dr.close.slice().sort((a,b)=>countyNamedMargin(a)-countyNamedMargin(b)).slice(0,5);
   const leadK=c=>c.lead==='inc'?'inc':c.lead==='opp'?'opp':'x';
 
   // ── page 2: running-mate options ──
@@ -1871,7 +1935,7 @@ function renderExecutiveReport(){
         <td class="r rd-num">${o.cur?'—':Math.abs(d)<0.0005?'0.0':(d>0?'+':'−')+Math.abs(d*100).toFixed(1)}</td>
         <td class="r rd-num">${o.res.c25}</td><td class="r rd-num" data-sc-ro="${ti}:${i}">${o.res.ro!=null?pct(o.res.ro,0):'…'}</td><td class="r rd-num rd-strong" data-sc-win="${ti}:${i}">${o.res.win!=null?pct(o.res.win,0):'…'}</td></tr>`;}).join('')}</tbody></table></article>`;
   };
-  const lk=S.cfg.leak||LEAK_DEFAULT.leak,lt=(lk.home+lk.cross+lk.else)||1;
+  const lk=S.cfg.leak||LEAK_DEFAULT.leak;
   const rtTxt=RT_REGIONS.filter(q=>S.rt[q.k]).map(q=>`${q.l} ${S.rt[q.k]>0?'+':'−'}${Math.abs(S.rt[q.k])}%`).join(' · ')||'No regional changes';
   const sw=[S.si&&`Swing to A ${S.si>0?'+':''}${S.si}`,S.so&&`Swing to B ${S.so>0?'+':''}${S.so}`,S.ys&&`Youth turnout ${S.ys>0?'+':''}${S.ys}`,S.ub&&`Undecided A/B break ${S.ub>0?'+':''}${S.ub} to A`,S.uo&&`Undecided to others ${S.uo>0?'+':''}${S.uo}`,S.ua&&`Undecided turnout ${S.ua>0?'+':''}${S.ua}`,S.pollBias&&'Poll-bias correction on',(S.yg??DEFAULTS.yg)!==DEFAULTS.yg&&`Youth lean ${S.yg}`,S.tf&&`Protest vote ${S.tf}`].filter(Boolean).join(' · ')||'None';
   const qa=technicalEngineQA(),move=movementFromBaselineRows();
@@ -1879,8 +1943,8 @@ function renderExecutiveReport(){
   el.innerHTML=`<div class="rd">
   <header class="rd-head">
     <div><p class="rd-kicker">VoteWatch 2027 · Kenya presidential scenario</p>
-      <h3 class="rd-title">${runoff?'Run-off likely':mc_.iW>=mc_.oW?`${mapEsc(nm('inc'))} wins in round one`:`${mapEsc(nm('opp'))} wins in round one`}</h3>
-      <p class="rd-lede">${runoff?`${mapEsc(nm(pr2.a))} and ${mapEsc(nm(pr2.b))} meet in round two in ${pct(mc_.ro,0)} of ${runs}.`:`In ${pct(Math.max(mc_.iW,mc_.oW),0)} of ${runs}.`}</p></div>
+      <h3 class="rd-title">${runoff?'Run-off most common':outcome.type==='outright'?`${mapEsc(nm(outcome.key))} wins in round one`:'Line-up incomplete: outcome unresolved'}</h3>
+      <p class="rd-lede">${runoff?`${mapEsc(nm(pr2.a))} and ${mapEsc(nm(pr2.b))} meet in round two in ${pct(mc_.ro,0)} of ${runs}.`:`In ${pct(outcome.p,0)} of ${runs}.`}</p></div>
     <p class="rd-meta">${date}<br>A scenario, not a prediction</p>
   </header>
 
@@ -1890,7 +1954,7 @@ function renderExecutiveReport(){
   <section class="rd-kpis">
     <div class="rd-tile rd-kpi"><span>Run-off</span><b>${pct(mc_.ro,0)}</b><em>if this line-up runs</em></div>
     <div class="rd-tile rd-kpi"><span>24-county test</span><b><span style="color:${ink('inc')}">${i25}</span><small> · </small><span style="color:${ink('opp')}">${o25}</span></b><em>A · B, needs 24</em></div>
-    <div class="rd-tile rd-kpi"><span>Leader short of 50%</span><b>${field[0].v<0.5?fmtVotes((0.5-field[0].v)*n.v):'—'}</b><em>votes for ${mapEsc(field[0].l)}</em></div>
+    <div class="rd-tile rd-kpi"><span>Leader short of 50%</span><b>${leadingContestant.v<0.5?fmtVotes((0.5-leadingContestant.v)*n.v):'—'}</b><em>votes for ${mapEsc(leadingContestant.l)}</em></div>
     <div class="rd-tile rd-kpi"><span>Dispute risk</span><b class="${dr.score>60?'vr':dr.score>35?'va':'vgr'}">${Math.round(dr.score)}<small>/100</small></b><em>${dr.n} counties within 6 points</em></div>
   </section>
 
@@ -1899,13 +1963,13 @@ function renderExecutiveReport(){
       <header class="rd-th"><h4>Round one</h4><span>${N.format(Math.round(n.v))} votes · turnout ${pct(n.v/REG_TOTAL,0)} of ${fmtVotes(REG_TOTAL)} (${mapEsc(REGISTER_MODES[S.registerMode||'current'].l.toLowerCase())})</span></header>
       <div class="rd-r1"><div class="rs"><div class="rs-segs">${r1}</div></div><span class="rd-half" aria-hidden="true"><i>50% + 1</i></span></div>
       <ul class="rd-legend">${field.slice(0,5).map(c=>`<li style="--c:${col(c.k)}"><i></i><span>${mapEsc(c.l)}</span><b>${pct(c.v)}</b></li>`).join('')}</ul>
-      <p class="rd-note">Outright win needs over 50% and 25% in 24 counties. ${field[0].v<0.5?`${mapEsc(field[0].l)} is ${((0.5-field[0].v)*100).toFixed(1)} points short of 50%.`:''}</p>
+      <p class="rd-note">Outright win needs over 50% and 25% in 24 counties. ${leadingContestant.v<0.5?`${mapEsc(leadingContestant.l)} is ${((0.5-leadingContestant.v)*100).toFixed(1)} points short of 50%.`:''}</p>
     </article>
     <article class="rd-tile">
-      <header class="rd-th"><h4>Run-off</h4><span>others follow their loyalties</span></header>
-      <div class="rd-h2h">${[[fa,roS.shareA,roS.votesA,carriedA],[fb,roS.shareB,roS.votesB,47-carriedA]].map(([k,s_,v,cc],j)=>`<div class="rd-fin${j?' is-b':''}"><span>${mapEsc(nm(k))}</span><b style="color:${ink(k)}">${pct(s_)}</b><em>${N.format(Math.round(v))} votes · ${cc} counties</em></div>`).join('')}</div>
-      <div class="rd-h2hbar"><i style="width:${(roS.shareA*100).toFixed(2)}%;background:${col(fa)}"></i><i style="width:${(roS.shareB*100).toFixed(2)}%;background:${col(fb)}"></i><span></span></div>
-      <ul class="rd-leans">${roV.map(({d,res})=>`<li class="${d==='aff'?'is-cur':''}"><span>${d==='aff'?'Others follow their loyalties':d==='toA'?`Others lean to ${mapEsc(nm(fa))}`:d==='toB'?`Others lean to ${mapEsc(nm(fb))}`:'Others split evenly'}</span><b style="color:${ink(res.winner)}">${mapEsc(nm(res.winner))} ${pct(Math.max(res.shareA,res.shareB))}</b><em>${fmtVotes(res.votesA)} – ${fmtVotes(res.votesB)}</em></li>`).join('')}</ul>
+      <header class="rd-th"><h4>Run-off sensitivity</h4><span>${roS.available?'if a second round is needed':'Not applicable: fewer than two named contestants'}</span></header>
+      <div class="rd-h2h"${roS.available?'':' style="display:none"'}>${[[fa,roS.shareA,roS.votesA,carriedA],[fb,roS.shareB,roS.votesB,carriedB]].map(([k,s_,v,cc],j)=>`<div class="rd-fin${j?' is-b':''}"><span>${mapEsc(nm(k))}</span><b style="color:${ink(k)}">${pct(s_)}</b><em>${N.format(Math.round(v))} votes · ${cc} counties</em></div>`).join('')}</div>
+      <div class="rd-h2hbar"${roS.available?'':' style="display:none"'}><i style="width:${(roS.shareA*100).toFixed(2)}%;background:${col(fa)}"></i><i style="width:${(roS.shareB*100).toFixed(2)}%;background:${col(fb)}"></i><span></span></div>
+      <ul class="rd-leans"${roS.available?'':' style="display:none"'}>${roV.map(({d,res})=>`<li class="${d==='aff'?'is-cur':''}"><span>${d==='aff'?'Others follow their loyalties':d==='toA'?`Others lean to ${mapEsc(nm(fa))}`:d==='toB'?`Others lean to ${mapEsc(nm(fb))}`:'Others split evenly'}</span><b style="color:${ink(res.winner)}">${mapEsc(nm(res.winner))} ${pct(Math.max(res.shareA,res.shareB))}</b><em>${fmtVotes(res.votesA)} – ${fmtVotes(res.votesB)}</em></li>`).join('')}</ul>
     </article>
   
     <article class="rd-tile"><header class="rd-th"><h4>What this means</h4></header>
@@ -1913,7 +1977,7 @@ function renderExecutiveReport(){
     <article class="rd-tile"><header class="rd-th"><h4>Where it is decided</h4></header>
       <div class="rd-two">
         <div><p class="rd-sub">Near the 25% line · team A</p><ul class="rd-list">${topTip.map(t=>`<li><span>${mapEsc(cn(t.name))}</span><b>${pct(t.i)}</b></li>`).join('')}</ul></div>
-        <div><p class="rd-sub">Closest counties</p><ul class="rd-list">${topDis.map(c=>`<li><span>${mapEsc(cn(c.name))}</span><b style="color:${ink(leadK(c))}">${c.lead==='inc'?'A':c.lead==='opp'?'B':'Other'} +${(Math.abs(c.ls-0.5)*100).toFixed(1)}</b></li>`).join('')}</ul></div>
+        <div><p class="rd-sub">Closest counties</p><ul class="rd-list">${topDis.map(c=>`<li><span>${mapEsc(cn(c.name))}</span><b style="color:${ink(leadK(c))}">${c.lead==='inc'?'A':c.lead==='opp'?'B':'Other'} +${(countyNamedMargin(c)*100).toFixed(1)}</b></li>`).join('')}</ul></div>
       </div></article>
   </section>
 
@@ -1924,12 +1988,17 @@ function renderExecutiveReport(){
       <dl>
         <div><dt>Running mate's supporters who follow</dt><dd>${S.cfg.follow}%</dd></div>
         <div><dt>Off-ticket supporters who follow</dt><dd>${S.cfg.offFollow??LEAK_DEFAULT.off}%</dd></div>
-        <div><dt>Where the rest go</dt><dd>${Math.round(lk.home/lt*100)}% stay home · ${Math.round(lk.cross/lt*100)}% cross over · ${Math.round(lk.else/lt*100)}% elsewhere</dd></div>
+        <div><dt>Routing weights</dt><dd>Home ${lk.home} · cross ${lk.cross} · unallocated ${lk.else}; applied to candidate and regional priors</dd></div>
         <div><dt>Turnout by region</dt><dd>${rtTxt}</dd></div>
         <div><dt>Swings</dt><dd>${sw}</dd></div>
+        <div><dt>Polling inputs</dt><dd>${S.pollWindow==='all'?'Full history':'Last 3 calendar months'} · ${S.pollMode==='all'?'all published':'validated only'} · ${S.pollBias?'historical bias correction on':'bias correction off'}</dd></div>
+        <div><dt>Undecided voters</dt><dd>National ${pct(UNDECIDED.national)} · A/B break ${S.ub}pp · others ${S.uo}pp · turnout ${S.ua}%</dd></div>
+        <div><dt>Youth preference gap</dt><dd>${S.yg}pp</dd></div>
+        <div><dt>Rift Valley context</dt><dd>${S.reg.uda?'Ruto holds the Rift Valley':'Reduced incumbent support'}</dd></div>
+        <div><dt>Test events</dt><dd>${S.live?'Enabled: hypothetical sandbox':'Off: central scenario'}</dd></div>
         <div><dt>Simulation</dt><dd>${mapEsc(settings.mode)} · ${N.format(settings.iterations)} runs${S.mcMode==='research'?` · seed ${mapEsc(settings.seed)}`:''}</dd></div>
       </dl>
-      <p class="rd-fine">Percentages are shares of simulations of this line-up with these assumptions, not the chance that this line-up forms. Candidate levels come from the average of validated polls (one-poll figures count half). In a run-off, everyone else's voters follow their candidates' assumed loyalties. Running-mate pulls outside the polls, follow-through, loyalties, the youth gap and the leak split are assumptions. Constituency estimates are anchored to constituency-level 2022 presidential results; ward estimates inherit their constituency political baseline and are not independent ward forecasts. Not externally validated. For civic, academic, journalistic and analytical use only; not for voter suppression, deceptive persuasion, intimidation, unofficial result claims or microtargeting.</p>
+      <p class="rd-fine">Percentages are shares of simulations of this line-up with these assumptions, not the chance that this line-up forms. Candidate levels use the selected polling window and source view, with partial shrinkage for sparse data. Unallocated preferences are not credited to named contestants and split evenly in the neutral run-off sensitivity. In a run-off, everyone else's voters follow their candidates' assumed loyalties. Running-mate pulls outside the polls, follow-through, loyalties, the youth gap and the leak split are assumptions. Constituency estimates are anchored to constituency-level 2022 presidential results; ward estimates inherit their constituency political baseline and are not independent ward forecasts. Not externally validated. For civic, academic, journalistic and analytical use only; not for voter suppression, deceptive persuasion, intimidation, unofficial result claims or microtargeting.</p>
     </article>
     <div class="analyst-only rd-grid2">
       <article class="rd-tile"><header class="rd-th"><h4>Model checks</h4></header>${reportTable(qa.checks,[['Check',q=>q[0]],['Status',q=>q[1]?'<span class="qa-pass">Pass</span>':'<span class="qa-warn">Check</span>'],['Detail',q=>q[2]]])}</article>
@@ -1951,7 +2020,7 @@ function renderExecutiveReport(){
 // Export waits for the full simulation (not the quick estimate) and the running-mate table
 function reportReady(){return new Promise(res=>{const c=()=>S.mcPending?setTimeout(c,100):res();c();}).then(()=>{renderExecutiveReport();return renderExecutiveReport.done||Promise.resolve();});}
 function printExecutiveReport(){openVwTab('report');reportReady().then(()=>setTimeout(()=>window.print(),150));}
-function downloadReportHTML(){reportReady().then(()=>{const html=`<!doctype html><html><head><meta charset="utf-8"><title>VoteWatch 2027 scenario report</title><style>${Array.from(document.styleSheets).map(ss=>{try{return Array.from(ss.cssRules).map(r=>r.cssText).join('\n')}catch(e){return ''}}).join('\n')}</style></head><body><section class="print-report">${$('#printReport')?.innerHTML||''}</section></body></html>`;dlBlob(html,'votewatch2027_report.html','text/html');});}
+function downloadReportHTML(){reportReady().then(()=>{const html=`<!doctype html><html><head><meta charset="utf-8"><title>VoteWatch 2027 scenario report</title><style>${Array.from(document.styleSheets).map(ss=>{try{return Array.from(ss.cssRules).map(r=>r.cssText).join('\n')}catch(e){return ''}}).join('\n')}</style></head><body><script type="application/json" id="votewatch-settings">${JSON.stringify(currentScenarioSettings()).replace(/</g,'\\u003c')}</script><section class="print-report">${$('#printReport')?.innerHTML||''}</section></body></html>`;dlBlob(html,'votewatch2027_report.html','text/html');});}
 // Range sliders: --v = filled track up to the value, --def = tick at the default (from the datalist)
 function paintRange(el){
   const mn=+el.min||0,mx=+el.max||100,p=v=>((v-mn)/(mx-mn)*100).toFixed(2)+'%';
@@ -2046,13 +2115,13 @@ document.addEventListener('DOMContentLoaded',()=>{
   bindLeak('sl-lc',v=>lkOf().cross=v,LEAK_DEFAULT.leak.cross);
   bindLeak('sl-le',v=>lkOf().else=v,LEAK_DEFAULT.leak.else);
 
-  $('#bRefresh').addEventListener('click',()=>{addShock();renderAll();decayShocks();rShockLog();S.timer=30;});
+  $('#bRefresh').addEventListener('click',()=>{setLive(true);decayShocks();addShock();renderAll();rShockLog();S.timer=30;});
   $('#bReset').addEventListener('click',()=>{
     // Full reset: assumptions, political context, polls and probability settings.
     // (Previously left regimes/polls untouched and kept a stale iteration count and theme.)
     const {reg:dReg,rt:dRt,...dSl}=DEFAULTS;
-    Object.assign(S,dSl,{shocks:[],shLog:[],timer:30,mcMode:'research',seed:'2027-baseline-001'});
-    S.reg={...dReg};S.rt={...dRt};S.cfg=defaultCfg();syncRegionSliders();applyModelBase();
+    Object.assign(S,dSl,{shocks:[],shLog:[],timer:30,live:false,mcMode:'research',seed:'2027-baseline-001'});
+    S.reg={...dReg};S.rt={...dRt};S.cfg=defaultCfg();setLive(false);syncRegionSliders();applyModelBase();
     $('#registerModeSelect')&&($('#registerModeSelect').value=S.registerMode);$('#pollModeSelect')&&($('#pollModeSelect').value=S.pollMode);$('#pollWindowSelect')&&($('#pollWindowSelect').value=S.pollWindow);$('#pollBiasSelect')&&($('#pollBiasSelect').value=S.pollBias?'on':'off');
     Object.keys(dSl).forEach(k=>{const el=$('#sl-'+k);if(el)el.value=S[k];});
     if(typeof renderTeams==='function')renderTeams();
@@ -2072,7 +2141,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   // v4.5 governance controls
   $('#mcModeSelect')?.addEventListener('change',e=>{S.mcMode=e.target.value;updateMcModeUI();renderAll();rShockLog();});
   $('#seedInput')?.addEventListener('change',e=>{S.seed=e.target.value||'2027-baseline-001';updateMcModeUI();if(S.mcMode==='research'){renderAll();rShockLog();}});
-  $('#viewModeSelect')?.addEventListener('change',e=>{S.viewMode=e.target.value;updateViewModeLabels();renderAll();});
+  $('#viewModeSelect')?.addEventListener('change',e=>{setViewMode(e.target.value);});
   $('#themeSelect')?.addEventListener('change',e=>{S.theme=e.target.value;applyTheme();});
   updateMcModeUI();updateViewModeLabels();applyTheme();
 
@@ -2083,7 +2152,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     S.timer=Math.max(0,S.timer-1);
     const d=`${S.timer}s`;
     ['#hTimer','#timerDisp','#shBadge'].forEach(s=>{const el=$(s);if(el)el.textContent=d;});
-    if(S.timer<=0){addShock();renderAll();decayShocks();rShockLog();S.timer=30;}
+    if(S.timer<=0){decayShocks();addShock();renderAll();rShockLog();S.timer=30;}
   },1000);
 
   syncRegimeUI();

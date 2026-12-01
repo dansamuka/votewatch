@@ -39,6 +39,8 @@ jobs:
           node-version: 22
       - name: Validate model and data (blocks deploy on failure)
         run: node scripts/validate-model.mjs
+      - name: Audit controls and computation regressions
+        run: node scripts/audit-controls.mjs
       - name: Build (bundle + minify CSS/JS into _site)
         run: node scripts/build.mjs
       - name: Upload artifact
