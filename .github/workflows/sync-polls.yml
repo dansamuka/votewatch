@@ -31,7 +31,9 @@ jobs:
       - name: Import upstream national polls
         run: node scripts/sync-polls.mjs
       - name: Validate before publishing
-        run: node scripts/validate-model.mjs
+        run: |
+          node scripts/test-poll-sync.mjs
+          node scripts/validate-model.mjs
       - name: Commit any polling changes
         id: commit
         run: |

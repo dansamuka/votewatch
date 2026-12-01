@@ -55,8 +55,8 @@ function pollErrorStats(years){
 }
 const POLL_ERR=pollErrorStats();
 
-// Undecided voters (share of potential voters). TIFA, Jun 2026: 20% nationally;
-// Infotrak, Jul 2026: 26% in Central / Mt Kenya. No other region is published, so the
-// rest share one rate chosen to keep the national average at 20% (solved in js/app.js).
+// The national undecided pool is recalculated from the selected polling universe
+// in applyModelBase. The earlier Central / Mt Kenya regional observation remains
+// a historical regional assumption until a complete reviewed crosstab replaces it.
 const UNDECIDED={national:0.20,regions:{MTK:0.26},
-  sources:['TIFA Research, fieldwork 13–22 Jun 2026 (20% undecided nationally)','Infotrak Research, Jul 2026 (26% undecided in Central / Mt Kenya)']};
+  sources:['National: weighted published undecided shares from the active poll universe','Regional assumption: Infotrak Research, Jul 2026 (26% undecided in Central / Mt Kenya)']};

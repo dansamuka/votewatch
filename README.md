@@ -238,3 +238,16 @@ node scripts/build-wards.mjs <path-to-kenya-data-atlas>
 Constituency patterns come from the 2022 presidential results and assumed regional profiles; national
 levels come from published polls, some with undisclosed methods. Treat output
 as scenario analysis, not a forecast. See `docs/AUDIT.md`.
+# Poll synchronization: 1 December 2026
+
+The 1 December Infotrak release is included in the default all-polls scenario
+and displayed as pending primary-report review. VoteWatch mirrors upstream
+eligibility decisions, including revisions to existing polls, and imports
+candidate uncertainty margins for both polling universes. National undecided
+support uses the same poll weights as the selected polling universe; regional
+assumptions remain separately dated historical observations.
+
+To synchronize a reviewed local engine checkout, run
+`node scripts/sync-polls.mjs --source-dir ../kenya-election-intelligence-engine/data/foundation`.
+Without `--source-dir`, the script reads the upstream repository. Validate with
+`node scripts/test-poll-sync.mjs` and `node scripts/validate-model.mjs`.
