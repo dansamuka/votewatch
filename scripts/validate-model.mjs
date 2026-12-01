@@ -71,8 +71,18 @@ for (const candidate of V.CANDIDATES) {
 }
 
 // ── undecided voters
+for(const mode of ['validated','all']){
+  V.S.pollMode=mode;V.applyModelBase();
+  near(V.UNDECIDED.national,V.pollUndecidedEstimate(mode==='all'),1e-12,`${mode}: undecided pool follows the selected poll universe`);
+  const totalRegister=sumBy(V.WARDS,w=>w.voters);
+  near(sumBy(V.WARDS.map((w,i)=>[w,i]),([w,i])=>w.voters*V.WU[i])/totalRegister,V.UNDECIDED.national,0.0005,`${mode}: undecided ward shares conserve the national pool`);
+  ok(V.WU.every(u=>u>=0&&u<=1),`${mode}: undecided ward shares remain probabilities`);
+  for(const c of V.CANDIDATES){
+    near(c.me,V.POLL_UNCERTAINTY[mode][c.name]??7.84,1e-12,`${mode}: ${c.name} uncertainty follows upstream polling calculations`);
+  }
+}
 const regTot = sumBy(V.WARDS, w => w.voters);
-near(sumBy(V.WARDS.map((w, i) => [w, i]), ([w, i]) => w.voters * V.WU[i]) / regTot, V.UNDECIDED.national, 0.0005, 'undecided share averages to the national 20%');
+near(sumBy(V.WARDS.map((w, i) => [w, i]), ([w, i]) => w.voters * V.WU[i]) / regTot, V.UNDECIDED.national, 0.0005, 'undecided share reconciles to the active weighted national polling estimate');
 ok(V.WARDS.every((w, i) => V.GROUP_OF[w.county] !== 'MTK' || V.WU[i] === 0.26), 'Mt Kenya wards carry the published 26% undecided');
 
 // ── central default

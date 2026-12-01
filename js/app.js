@@ -271,7 +271,7 @@ function buildCand(){
     for(let c=0;c<nC;c++){let s=0;for(let i=0;i<nW;i++)s+=M[c][i]*wt[i];const f=target[c]*W/(s||1);for(let i=0;i<nW;i++)M[c][i]*=f;}
   }
   // relative standard error of each candidate's level (95% margin / 1.96)
-  const rse=CANDIDATES.map(c=>Math.min(1,(c.me/1.96)/Math.max(c.poll??c.pollAll,0.5)));
+  const rse=CANDIDATES.map(c=>Math.min(1,(c.me/1.96)/Math.max(c.pollActive??c.poll??c.pollAll,0.5)));
   return {names:CANDIDATES.map(c=>c.name),share:M,target,rse};
 }
 let CAND=null;
@@ -291,12 +291,18 @@ function applyModelBase(){
     ws.map((w,i)=>[raw[i]-Math.floor(raw[i]),i]).sort((a,b)=>b[0]-a[0]).slice(0,Math.max(0,left)).forEach(([,i])=>ws[i].voters++);
   });
   REG_TOTAL=CO.reduce((a,c)=>a+c.projectedVoters2027,0);
+  UNDECIDED.national=pollUndecidedEstimate(pm==='all');
+  setErrorScale(ERR_SCALE);
   // undecided share per ward: published regional rates; the other regions share one
   // rate that keeps the register-weighted national average at UNDECIDED.national
   let wPub=0,uPub=0;WARDS.forEach(w=>{const r=UNDECIDED.regions[GROUP_OF[w.county]];if(r!=null){wPub+=w.voters;uPub+=w.voters*r;}});
   const uRest=(UNDECIDED.national*REG_TOTAL-uPub)/Math.max(1,REG_TOTAL-wPub);
   WU=WARDS.map(w=>UNDECIDED.regions[GROUP_OF[w.county]]??uRest);
-  CANDIDATES.forEach(c=>{c.avg=pm==='all'?c.avgAll:c.avgVal;});
+  CANDIDATES.forEach(c=>{
+    c.avg=pm==='all'?c.avgAll:c.avgVal;
+    c.pollActive=pm==='all'?c.pollAll:c.poll;
+    c.me=POLL_UNCERTAINTY[pm==='all'?'all':'validated'][c.name]??7.84;
+  });
   WT=WARDS.map(w=>w.voters*w.toBase);WT_SUM=WT.reduce((a,b)=>a+b,0);
   CAND=buildCand();
   if(typeof _cfgCache!=='undefined')_cfgCache.clear();

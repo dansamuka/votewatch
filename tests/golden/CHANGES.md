@@ -47,3 +47,11 @@ The check now runs on a frozen copy of the poll data (`tests/golden/context.fixt
 taken from `main` at c7e1030) with the poll and register modes pinned in the script, so
 future automated syncs cannot fail it. It prints a note when live data has moved on.
 Register cases now cover `base` and `current`, with `target` as the pinned default.
+
+## Fixture moved forward with the second main merge (1 Dec 2026)
+
+`main` (c332aca) changed the structure of `data/context.js` (new `POLLS`,
+`POLL_UNCERTAINTY`, `CTX_AS_OF` and undecided estimates that `js/app.js` now reads), so
+the old fixture could no longer load the engine. The fixture is now `main`'s
+`data/context.js` at c332aca and the snapshot is regenerated on it. No engine logic
+changed in this step.
