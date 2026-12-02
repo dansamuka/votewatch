@@ -14,7 +14,7 @@ function field(nat){
   const out=[{key:'inc',name:blocName('inc',nat),v:nat.i}];
   if(nat.B&&nat.B.members.length)out.push({key:'opp',name:blocName('opp',nat),v:nat.o});
   (nat.others||[]).forEach(o=>out.push({key:o.key,name:o.name,v:o.share}));
-  if(nat.unallocated>1e-12)out.push({key:'unallocated',name:'Unallocated preferences',v:nat.unallocated});
+  if(nat.unallocated>1e-12)out.push({key:'unallocated',name:'Protest vote',v:nat.unallocated});
   return out.sort((a,b)=>b.v-a.v);
 }
 function verdictOf(mc){
@@ -77,7 +77,7 @@ function race(el,r,mc,i25,o25){
   el.querySelector('#raceLg').innerHTML=top.map(c=>`<li style="--c:${col(c.key)};--ci:${ink(c.key)}"><span>${esc(c.name)}</span><b>${p1(c.v)}</b><em>${votes(c.v*nat.v)} votes</em></li>`).join('')+
     (rest>0.0005?`<li style="--c:var(--line-2);--ci:var(--ink-2)"><span>Everyone else</span><b>${p1(rest)}</b><em>${votes(rest*nat.v)} votes</em></li>`:'');
   const uNote=el.querySelector('#raceUnallocated');uNote.hidden=!(nat.unallocated>0.0005);
-  uNote.textContent=`${p1(nat.unallocated)} has no named recipient in this scenario. It is kept separate from candidate support and splits evenly in the neutral run-off sensitivity.`;
+  uNote.textContent=`${p1(nat.unallocated)} is the protest vote set under Adjust: votes for candidates outside the model. It counts as valid votes, cannot reach the run-off and splits evenly in round two.`;
   // 47-county meters for team A and team B
   const row=(k,n)=>`<div class="cb-row" role="img" aria-label="${esc(blocName(k,nat))}: 25% or more in ${n} of 47 counties"><span class="cb-l" style="color:${ink(k)}">${k==='inc'?'A':'B'} <b>${n}</b></span><span class="ticks" style="--c:${col(k)}">${Array.from({length:47},(_,i)=>`<i${i<n?' class="on"':''}></i>`).join('')}</span></div>`;
   el.querySelector('#raceCb').innerHTML=row('inc',i25)+(nat.B&&nat.B.members.length?row('opp',o25):'');
@@ -129,7 +129,9 @@ function margins(el,ctyRes,opts={}){
 function gates(el,r,mc,i25,o25){
   if(!el)return;
   const nat=r.nat,hasB=nat.B&&nat.B.members.length;
-  const mk=(k,x,l)=>`<span class="mark${k==='opp'?' below':''}" style="--x:${(x*100).toFixed(2)}%;--c:${col(k)}" data-l="${esc(l)}"></span>`;
+  // contestants under 2% of the vote get a dot without a printed label (the name is
+  // in the tooltip), so a cluster of small solo candidates cannot overprint the track
+  const mk=(k,x,l,show=true)=>`<span class="mark${k==='opp'?' below':''}" style="--x:${(x*100).toFixed(2)}%;--c:${col(k)}" data-l="${show?esc(l):''}" title="${esc(l)}"></span>`;
   const passA1=nat.i>0.5,passB1=hasB&&nat.o>0.5,passA2=i25>=24,passB2=hasB&&o25>=24;
   const other=(nat.others||[]).map(o=>({...o,count:r.ctyRes.filter(c=>(c.oc?.[o.idx]||0)/(c.tv||1)>=0.25).length}));
   const winner=firstRoundWinner(r),who=winner?`${esc(blocName(winner,nat))} passes both`:'No named contestant passes both';
@@ -138,10 +140,10 @@ function gates(el,r,mc,i25,o25){
   const both=!!winner,nationalPass=passA1||passB1||other.some(o=>o.share>0.5),countyPass=passA2||passB2||other.some(o=>o.count>=24);
   el.innerHTML=`<h3 class="card-t">To win outright you need both</h3>
   <div class="gate"><p class="eyebrow">1 · Over 50% of all votes</p>
-    <div class="track">${door('50%',nationalPass,'50% + 1')}${mk('inc',nat.i,'A '+p1(nat.i))}${hasB?mk('opp',nat.o,'B '+p1(nat.o)):''}${other.map(o=>mk(o.key,o.share,o.name+' '+p1(o.share))).join('')}</div>
+    <div class="track">${door('50%',nationalPass,'50% + 1')}${mk('inc',nat.i,'A '+p1(nat.i))}${hasB?mk('opp',nat.o,'B '+p1(nat.o)):''}${other.map(o=>mk(o.key,o.share,o.name+' '+p1(o.share),o.share>=0.02)).join('')}</div>
     <p class="gate-s">${nationalPass?'At least one named contestant is above 50%':'No named contestant is above 50%'}</p></div>
   <div class="gate"><p class="eyebrow">2 · 25% in at least 24 of 47 counties</p>
-    <div class="track">${door((24/47*100).toFixed(2)+'%',countyPass,'24 counties')}${mk('inc',i25/47,'A '+i25)}${hasB?mk('opp',o25/47,'B '+o25):''}${other.map(o=>mk(o.key,o.count/47,o.name+' '+o.count)).join('')}</div>
+    <div class="track">${door((24/47*100).toFixed(2)+'%',countyPass,'24 counties')}${mk('inc',i25/47,'A '+i25)}${hasB?mk('opp',o25/47,'B '+o25):''}${other.map(o=>mk(o.key,o.count/47,o.name+' '+o.count,o.share>=0.02)).join('')}</div>
     <p class="gate-s">${countyPass?'At least one named contestant reaches 24 counties':'No named contestant reaches 24 counties'}</p></div>
   <p class="gate-out" style="--gc:${both?'var(--c-green)':'var(--c-amber)'}"><i aria-hidden="true"></i><span><b>${who}.</b> Run-off in ${p0(mc.ro)} of simulations. Outright: A ${p0(mc.iW)}, B ${p0(mc.oW)}${mc.otherW?', others '+p0(mc.otherW):''}.</span></p>`;
 }
@@ -172,7 +174,7 @@ function flow(el,r,dir){
     <text x="${x1+cw+8}" y="${RB.y+RB.h/2+4}" class="fl-l">${esc(blocName(ro.b,nat))} <tspan class="fl-v">${p1(ro.shareB)}</tspan></text>
     <text x="${x0+cw/2}" y="12" text-anchor="middle" class="ax-l">ROUND 1</text><text x="${x1+cw/2}" y="12" text-anchor="middle" class="ax-l">RUN-OFF</text>
   </svg>`;
-  el.innerHTML=svg+`<p class="mstrip-cap">${ro.winner?esc(blocName(ro.winner,nat))+' wins round two with '+p1(Math.max(ro.shareA,ro.shareB))+'.':'The run-off is tied at 50%; no winner is assigned.'} Everyone else's votes ${dir==='aff'||!dir?`follow their candidates' loyalties; unallocated preferences split evenly. ${p0(toA/(pool||1))} of the combined pool goes to ${esc(blocName(ro.a,nat))}`:'split '+(dir==='toA'?`70/30 toward ${esc(blocName(ro.a,nat))}`:dir==='toB'?`70/30 toward ${esc(blocName(ro.b,nat))}`:'50/50')}.</p>`;
+  el.innerHTML=svg+`<p class="mstrip-cap">${ro.winner?esc(blocName(ro.winner,nat))+' wins round two with '+p1(Math.max(ro.shareA,ro.shareB))+'.':'The run-off is tied at 50%; no winner is assigned.'} Everyone else's votes ${dir==='aff'||!dir?`follow their candidates' loyalties; the protest vote splits evenly. ${p0(toA/(pool||1))} of the combined pool goes to ${esc(blocName(ro.a,nat))}`:'split '+(dir==='toA'?`70/30 toward ${esc(blocName(ro.a,nat))}`:dir==='toB'?`70/30 toward ${esc(blocName(ro.b,nat))}`:'50/50')}.</p>`;
 }
 
 /* ── Team A share in every county against the 25% line (Swing counties tab) ── */
