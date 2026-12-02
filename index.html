@@ -71,8 +71,12 @@
       <div class="tm-chips" id="teamChips"></div>
       <p class="side-h tm-sub">Who joins which team</p>
       <div class="tm-grid" id="teamGrid" role="group" aria-label="Assign each candidate to a team"></div>
+<<<<<<< HEAD
       <p class="hint">Team A is the incumbent's team, and the incumbent stays on it: the model's assumptions about where voters go are written relative to the incumbent's side. The letters are positions, not a ranking or an endorsement.</p>
       <p class="hint">Weighted average of validated polls (recency, sample, pollster). <sup>*</sup> one poll, pulled toward a small prior. <sup>†</sup> no validated poll yet. Hover a figure for the detail.</p>
+=======
+      <p class="hint">Weighted average within the selected polling period and source view. <sup>*</sup> one poll, pulled toward a small prior. <sup>†</sup> no poll in this view; the scenario uses a small prior. Hover a figure for the detail.</p>
+>>>>>>> 5f08a0d30a51b1f8f4a1fd55fdb05174d5ce996f
       <p class="side-h tm-sub">Tickets</p>
       <div class="tk" id="ticketBox"></div>
       <div class="sl">
@@ -83,11 +87,11 @@
       <div class="sl">
         <label class="sl-top" for="sl-off"><span>Supporters of candidates left off the ticket who follow</span><output id="lv-off">55%</output></label>
         <input type="range" id="sl-off" list="vwOff" title="Double-click to reset" min="0" max="100" step="1" value="55">
-        <p class="hint">A candidate who backs the ticket without a place on it keeps fewer of their voters.</p>
+        <p class="hint">Candidate and regional priors vary around this setting; 0% means none follow and 100% means all follow.</p>
       </div>
       <details class="side-adv" open>
         <summary>Where the others go</summary>
-        <p class="hint">Voters who don't follow their candidate into a team. Each candidate has their own split by region (assumptions, not measured); these sliders scale those splits up or down.</p>
+        <p class="hint">Voters who don't follow their candidate into a team. Each candidate has their own split by region (assumptions, not measured); these sliders set relative routing weights, not measured electorate-wide percentages.</p>
         <div class="side-sec">
       <div class="sl">
         <label class="sl-top" for="sl-lh"><span>Stay home</span><output id="lv-lh">30%</output></label>
@@ -101,6 +105,7 @@
       <div class="sl">
         <label class="sl-top" for="sl-le"><span>Vote for someone else</span><output id="lv-le">30%</output></label>
         <input type="range" id="sl-le" list="vwLe" title="Double-click to reset" min="0" max="100" step="1" value="30">
+        <p class="hint">Preferences without a named recipient stay unallocated. They are not automatically transferred to a solo candidate or the rival team.</p>
       </div>
         </div>
       </details>
@@ -144,6 +149,7 @@
     <section class="side-sec" aria-labelledby="secAss">
       <h3 class="side-h" id="secAss">Adjust</h3>
       <div class="sl">
+        <p class="hint">Swing inputs adjust ward support before normalisation; national changes need not match the input one-for-one.</p>
         <label class="sl-top" for="sl-si"><span>Swing to team A</span><output id="lv-si">±0pp</output></label>
         <input type="range" id="sl-si" list="vwZero" title="Double-click to reset" min="-12" max="12" step="0.5" value="0">
       </div>

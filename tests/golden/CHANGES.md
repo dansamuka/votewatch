@@ -65,3 +65,16 @@ The harness gains an optional fixed clock (`loadModel(..., { now })`), the check
 `CLOCK = 2026-12-01T12:00+03:00`, and `pollWindow: '3m'` joins the pinned settings. The
 fixture moves to `main`'s `data/context.js` at a478b41 and the snapshot is regenerated.
 No engine logic changed in this step. The validator still uses the real date.
+
+## Fourth main merge: coalition leakage fix (2 Dec 2026)
+
+`main` (5f08a0d) stopped crediting unexplained "others" support to named minor
+contestants: it now sits in an unallocated pool, in the denominator but with no
+candidate. This is an engine change on `main`; the snapshot moves accordingly:
+national shares by at most 0.55 points (A), 0.53 (B) and 0.48 (others), county shares
+by at most 2.7 points, and Monte Carlo outcomes within sampling error.
+
+On this branch, `firstRoundWinner()` now delegates to the integer Article 138 test, so
+deterministic views and simulations share one rule. Out-of-county votes enter that test
+only with an explicit split: a proportional split changes no share, and rounding it
+could break an exact tie in favour of whichever contestant is listed first.

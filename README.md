@@ -2,16 +2,15 @@
 
 Scenario model for Kenya's 2027 presidential election. Put the candidates on
 teams and the model re-runs Kenya's 1,450 IEBC wards to show whether anyone wins outright,
-who meets in a run-off, how each county votes, and how exposed the result is to
-a court petition.
+who meets in a run-off, how each county votes, and where the scenario is sensitive to close county results.
 
 Live: https://dansamuka.github.io/votewatch/
 
 ## Using it
 
 1. **Teams** (left, or the top panel on mobile): every candidate polling in
-   2026 is listed with their weighted average across validated polls (* one
-   poll, pulled toward a small prior; † no validated poll yet). Put each one on team A (Ruto's
+   2026 is listed with their weighted average in the selected polling period and source
+   view (* one poll, pulled toward a small prior; † no poll in this view). Put each one on team A (Ruto's
    side), team B, an extra team (up to four), or Solo. Then adjust
    follow-through, swings, youth turnout, protest vote and turnout by region.
 
@@ -59,10 +58,9 @@ Live: https://dansamuka.github.io/votewatch/
    Eugene Wamalwa and Jeremiah Kioni have no published presidential polling,
    so they are not separate entries in the model.
    **How the model treats polls and voters** (details in `docs/AUDIT.md`):
-   - **Evidence** (sidebar): the voter register (current proxy 25.04m by
-     default, the 2022 certified register, or IEBC's 28.5m target scenario)
-     the polls (validated only by default, or all published as a
-     sensitivity) and past poll bias (off by default; on adds the +4.1-point
+   - **Evidence** (sidebar): the voter register (IEBC's 28.5m target scenario by
+     default, the 2022 certified register, or the current 25.04m proxy),
+     the polls (all published by default, or validated only) and past poll bias (off by default; on adds the +4.1-point
      average miss of the final polls in 2013–2022 to team A's two-way share)
    - polls are weighted by recency, sample size and pollster quality; one to
      three polls are pulled toward a small prior; each team gets its own poll
@@ -70,7 +68,8 @@ Live: https://dansamuka.github.io/votewatch/
    - the simulations' national error is calibrated to Kenya's record: team A's
      two-way share varies by 4.1 points, the RMS miss of the final polls in
      2013, 2017 and 2022 (`data/history.js`, `scripts/calibrate-error.mjs`)
-   - undecided voters (20% nationally, 26% in Mt Kenya) split like decided
+   - undecided voters (nationally weighted from the selected polling view, with
+     separately dated regional assumptions) split like decided
      voters by default; separate sensitivities test the A/B break, movement to
      other candidates and participation of the undecided cohort. The A/B break
      also varies in simulations, most where more voters are undecided
@@ -156,7 +155,7 @@ docs/DISCREPANCIES.md   known data gaps (unchecked rows, held wards, out-of-coun
 `scripts/validate-model.mjs` (run by the Pages workflow before every build; a
 failure blocks deployment) reports:
 
-- **integrity checks** (187): geography 47 / 290 / 1,450; the 2022 register;
+- **integrity checks** (321): geography 47 / 290 / 1,450; the 2022 register;
   register scenarios reconcile exactly to every county; 2022 results against the
   IEBC declaration and the county figures; 2017 history; the poll-error record;
   poll separation; undecided rates and A/B/other/turnout sensitivities; shares
@@ -176,6 +175,8 @@ layer, from TIFA's 29 Jul 2022 zone poll) and calibrates county error,
 
 ```bash
 node scripts/validate-model.mjs
+node scripts/audit-controls.mjs
+node scripts/test-poll-sync.mjs
 ```
 
 ## Run locally
@@ -263,3 +264,20 @@ On 1 December 2026 the inclusive cutoff is 1 September 2026. Recency, sample and
 pollster weighting still apply within this window. Both polling universes have
 separate full-history comparisons; historical charts retain the entire ledger.
 The engine refreshes the cutoff daily at midnight Nairobi time.
+
+## Control and computation audit: 1 December 2026
+
+[Full audit, fixes and limitations](docs/CONTROL_AUDIT_2026-12-01.md).
+The controls audit runs before Pages deployment and after polling synchronization.
+It checks every numerical control family, vote/register conservation, all named
+contestants' election thresholds, reproducibility, scenario isolation, exports
+and 100 combined-control stress cases. Browser checks also cover the 21 sliders,
+evidence selectors, team and ticket controls, presets, presentation, map and exports.
+
+Coalition leakage without a named recipient is now shown separately as
+**Unallocated preferences**. A remaining solo candidate no longer inherits that
+entire pool; moving the last solo candidate onto a team no longer sends the pool
+to its rival. The pool stays in the unresolved first-round preference denominator,
+cannot win or qualify for a run-off, and splits evenly in the neutral run-off
+sensitivity. This is an explicit scenario assumption, not measured support for a
+candidate. Other run-off split controls remain alternative sensitivities.

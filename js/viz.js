@@ -14,11 +14,12 @@ function field(nat){
   const out=[{key:'inc',name:blocName('inc',nat),v:nat.i}];
   if(nat.B&&nat.B.members.length)out.push({key:'opp',name:blocName('opp',nat),v:nat.o});
   (nat.others||[]).forEach(o=>out.push({key:o.key,name:o.name,v:o.share}));
+  if(nat.unallocated>1e-12)out.push({key:'unallocated',name:'Unallocated preferences',v:nat.unallocated});
   return out.sort((a,b)=>b.v-a.v);
 }
 function verdictOf(mc){
-  if(mc.ro>=0.5)return{t:'Run-off',p:mc.ro};
-  return mc.iW>=mc.oW?{t:blocName('inc')+' wins outright',p:mc.iW}:{t:blocName('opp')+' wins outright',p:mc.oW};
+  const o=mostLikelyOutcome(mc);
+  return{t:o.type==='runoff'?'Run-off':o.type==='unresolved'?'Line-up incomplete: outcome unresolved':blocName(o.key)+' wins outright',p:o.p};
 }
 
 /* ── Race strip ── */
@@ -30,7 +31,7 @@ function race(el,r,mc,i25,o25){
         <p class="race-total"><span>Valid votes</span><b id="raceTot"></b></p></header>
       <div class="rs-wrap"><div class="rs" role="img" id="raceBar"><div class="rs-segs"></div></div>
         <div class="rs-rule" aria-hidden="true"><i>50% + 1</i></div><div class="rs-gap" id="raceGap" aria-hidden="true"><span></span></div></div>
-      <ol class="race-legend" id="raceLg"></ol>
+      <ol class="race-legend" id="raceLg"></ol><p class="hint" id="raceUnallocated" hidden></p>
       <div class="ctyband"><span class="eyebrow">25%+ in counties</span><div class="cb-rows" id="raceCb"></div><span class="need">needs 24</span></div>
       <svg class="ke-sig" id="keSig" viewBox="-44 -40 560 636" role="link" tabindex="0" aria-label="Who leads each county: open the map"></svg>`;
     el.dataset.built='1';
@@ -40,11 +41,11 @@ function race(el,r,mc,i25,o25){
   const v=verdictOf(mc),pr=r2pair(nat);
   const A=blocName(pr.a,nat),B=blocName(pr.b,nat),cls=k=>k==='inc'?'rv-a':k==='opp'?'rv-b':'';
   el.querySelector('#raceV').innerHTML=v.t==='Run-off'
-    ?`<b>Run-off likely</b> · <b class="${cls(pr.a)}">${esc(A)}</b> vs <b class="${cls(pr.b)}">${esc(B)}</b> <span title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${fq(v.p)} if this line-up runs${typeof S!=='undefined'&&S.mcPending?' · refining…':''}</span>`
+    ?`<b>Run-off most common</b> · <b class="${cls(pr.a)}">${esc(A)}</b> vs <b class="${cls(pr.b)}">${esc(B)}</b> <span title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${fq(v.p)} if this line-up runs${typeof S!=='undefined'&&S.mcPending?' · refining…':''}</span>`
     :`<b>${esc(v.t)}</b> <span title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${fq(v.p)} if this line-up runs${typeof S!=='undefined'&&S.mcPending?' · refining…':''}</span>`;
   el.querySelector('#raceTot').textContent=Math.round(nat.valid??nat.v).toLocaleString('en-KE');
   // gap annotation: how far the leader is from 50% + 1
-  const lead=f[0],gap=el.querySelector('#raceGap');
+  const lead=f.find(c=>c.key!=='unallocated'),gap=el.querySelector('#raceGap');
   gap.style.setProperty('--from',Math.min(lead.v,0.5));gap.classList.toggle('over',lead.v>0.5);
   gap.querySelector('span').textContent=lead.v>0.5?'':`+${Math.max(0.1,Math.ceil((0.5-lead.v)*1000)/10).toFixed(1)} pts to win outright`;
   // Kenya signature: county centroids coloured by who leads, sized by votes cast (built when idle)
@@ -75,6 +76,8 @@ function race(el,r,mc,i25,o25){
   const top=f.slice(0,3),rest=f.slice(3).reduce((s,c)=>s+c.v,0);
   el.querySelector('#raceLg').innerHTML=top.map(c=>`<li style="--c:${col(c.key)};--ci:${ink(c.key)}"><span>${esc(c.name)}</span><b>${p1(c.v)}</b><em>${votes(c.v*(nat.valid??nat.v))} votes</em></li>`).join('')+
     (rest>0.0005?`<li style="--c:var(--line-2);--ci:var(--ink-2)"><span>Everyone else</span><b>${p1(rest)}</b><em>${votes(rest*(nat.valid??nat.v))} votes</em></li>`:'');
+  const uNote=el.querySelector('#raceUnallocated');uNote.hidden=!(nat.unallocated>0.0005);
+  uNote.textContent=`${p1(nat.unallocated)} has no named recipient in this scenario. It is kept separate from candidate support and splits evenly in the neutral run-off sensitivity.`;
   // 47-county meters for team A and team B
   const row=(k,n)=>`<div class="cb-row" role="img" aria-label="${esc(blocName(k,nat))}: 25% or more in ${n} of 47 counties"><span class="cb-l" style="color:${ink(k)}">${k==='inc'?'A':'B'} <b>${n}</b></span><span class="ticks" style="--c:${col(k)}">${Array.from({length:47},(_,i)=>`<i${i<n?' class="on"':''}></i>`).join('')}</span></div>`;
   el.querySelector('#raceCb').innerHTML=row('inc',i25)+(nat.B&&nat.B.members.length?row('opp',o25):'');
@@ -87,10 +90,14 @@ function outcomes(el,mc){
   const cats=[
     {k:'inc',l:`${blocName('inc')} outright`,v:mc.iW,cls:'solid'},
     {k:'opp',l:`${blocName('opp')} outright`,v:mc.oW,cls:'solid'},
+    {k:'x',l:'Another named contestant outright',v:mc.otherW||0,cls:'solid'},
     {k:'inc',l:`Run-off, ${blocName('inc')} wins`,v:ro*(w.inc||0),cls:'ring'},
     {k:'opp',l:`Run-off, ${blocName('opp')} wins`,v:ro*(w.opp||0),cls:'ring'},
-    {k:'x',l:'Run-off, someone else wins',v:ro*Object.entries(w).filter(([k])=>k!=='inc'&&k!=='opp').reduce((s,[,v])=>s+v,0),cls:'ring'}
+    {k:'x',l:'Run-off, someone else wins',v:ro*Object.entries(w).filter(([k])=>k!=='inc'&&k!=='opp').reduce((s,[,v])=>s+v,0),cls:'ring'},
+    {k:'x',l:'Incomplete line-up: unresolved',v:mc.unresolved||0,cls:'ring'},
+    {k:'x',l:'Run-off tied: no winner assigned',v:ro*(mc.r2Tie||0),cls:'ring'}
   ];
+  if(!cats.some(c=>c.v>0)){el.innerHTML='<p class="hint">No completed simulations are available.</p>';return;}
   // largest-remainder rounding to exactly 100 dots
   let n=cats.map(c=>Math.floor(c.v*100));let left=100-n.reduce((a,b)=>a+b,0);
   cats.map((c,i)=>[c.v*100-n[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,Math.max(0,left)).forEach(([,i])=>n[i]++);
@@ -115,7 +122,7 @@ function margins(el,ctyRes,opts={}){
     <line class="axis" x1="${pad}" x2="${W-pad}" y1="${mid}" y2="${mid}"/><line class="zero" x1="${X(0)}" x2="${X(0)}" y1="4" y2="${H-22}"/>
     ${pts.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${yOf(p.lvl).toFixed(1)}" r="${R}" style="fill:${p.m>=0?'var(--team-a)':'var(--team-b)'}"><title>${esc(p.n)}: ${p.m>=0?'A':'B'} ahead by ${p1(Math.abs(p.m))}</title></circle>`).join('')}
     <text x="${pad}" y="${H-6}" class="ax-l">B +80</text><text x="${X(0)}" y="${H-6}" class="ax-l" text-anchor="middle">level</text><text x="${W-pad}" y="${H-6}" class="ax-l" text-anchor="end">A +80</text>
-  </svg><p class="mstrip-cap"><b>${close}</b> ${close===1?'county is':'counties are'} within 5 points (shaded): the closest results.</p>`;
+  </svg><p class="mstrip-cap"><b>${close}</b> ${close===1?'county is':'counties are'} within 5 points between A and B (shaded). Other contestants may lead.</p>`;
 }
 
 /* ── Article 138: two gates ── */
@@ -124,24 +131,26 @@ function gates(el,r,mc,i25,o25){
   const nat=r.nat,hasB=nat.B&&nat.B.members.length;
   const mk=(k,x,l)=>`<span class="mark${k==='opp'?' below':''}" style="--x:${(x*100).toFixed(2)}%;--c:${col(k)}" data-l="${esc(l)}"></span>`;
   const passA1=nat.i>0.5,passB1=hasB&&nat.o>0.5,passA2=i25>=24,passB2=hasB&&o25>=24;
-  const who=(passA1&&passA2)?`${esc(blocName('inc'))} passes both`:(passB1&&passB2)?`${esc(blocName('opp'))} passes both`:'Nobody passes both';
+  const other=(nat.others||[]).map(o=>({...o,count:r.ctyRes.filter(c=>(c.oc?.[o.idx]||0)/(c.tv||1)>=0.25).length}));
+  const winner=firstRoundWinner(r),who=winner?`${esc(blocName(winner,nat))} passes both`:'No named contestant passes both';
   // each rule is a door on the track: it shows open (green) once someone is through it
   const door=(x,open)=>`<span class="door${open?' open':''}" style="--x:${x}" aria-hidden="true"></span>`;
-  const both=(passA1&&passA2)||(passB1&&passB2);
+  const both=!!winner,nationalPass=passA1||passB1||other.some(o=>o.share>0.5),countyPass=passA2||passB2||other.some(o=>o.count>=24);
   el.innerHTML=`<h3 class="card-t">To win outright you need both</h3>
   <div class="gate"><p class="eyebrow">1 · Over 50% of all votes</p>
-    <div class="track">${door('50%',passA1||passB1,'50% + 1')}${mk('inc',nat.i,'A '+p1(nat.i))}${hasB?mk('opp',nat.o,'B '+p1(nat.o)):''}</div>
-    <p class="gate-s">${passA1?'A is through':passB1?'B is through':'Neither is above 50%'}</p></div>
+    <div class="track">${door('50%',nationalPass,'50% + 1')}${mk('inc',nat.i,'A '+p1(nat.i))}${hasB?mk('opp',nat.o,'B '+p1(nat.o)):''}${other.map(o=>mk(o.key,o.share,o.name+' '+p1(o.share))).join('')}</div>
+    <p class="gate-s">${nationalPass?'At least one named contestant is above 50%':'No named contestant is above 50%'}</p></div>
   <div class="gate"><p class="eyebrow">2 · 25% in at least 24 of 47 counties</p>
-    <div class="track">${door((24/47*100).toFixed(2)+'%',passA2||passB2,'24 counties')}${mk('inc',i25/47,'A '+i25)}${hasB?mk('opp',o25/47,'B '+o25):''}</div>
-    <p class="gate-s">${[passA2&&'A is through',passB2&&'B is through'].filter(Boolean).join(' · ')||'Neither reaches 24'}</p></div>
-  <p class="gate-out" style="--gc:${both?'var(--c-green)':'var(--c-amber)'}"><i aria-hidden="true"></i><span><b>${who}.</b> ${mc.ro>=0.5?`A run-off is likely (${fq(mc.ro)} of simulations of this line-up).`:`Outright win in ${fq(mc.iW)} of simulations for A, ${fq(mc.oW)} for B.`}</span></p>`;
+    <div class="track">${door((24/47*100).toFixed(2)+'%',countyPass,'24 counties')}${mk('inc',i25/47,'A '+i25)}${hasB?mk('opp',o25/47,'B '+o25):''}${other.map(o=>mk(o.key,o.count/47,o.name+' '+o.count)).join('')}</div>
+    <p class="gate-s">${countyPass?'At least one named contestant reaches 24 counties':'No named contestant reaches 24 counties'}</p></div>
+  <p class="gate-out" style="--gc:${both?'var(--c-green)':'var(--c-amber)'}"><i aria-hidden="true"></i><span><b>${who}.</b> Run-off in ${fq(mc.ro)} of simulations. Outright: A ${fq(mc.iW)}, B ${fq(mc.oW)}${mc.otherW?', others '+fq(mc.otherW):''}.</span></p>`;
 }
 
 /* ── Run-off transfer flow (three columns) ── */
 function flow(el,r,dir){
   if(!el)return;
   const nat=r.nat,ro=r2sim(r.ctyRes,nat,dir||'aff');
+  if(ro.available===false){el.innerHTML='<p class="hint">A run-off requires at least two named contestants.</p>';return;}
   const tot=r.ctyRes.reduce((s,c)=>s+c.tv,0)||1;
   const sh=k=>k==='inc'?nat.i:k==='opp'?nat.o:((nat.others||[]).find(o=>o.key===k)||{share:0}).share;
   const a=sh(ro.a),b=sh(ro.b),pool=Math.max(0,1-a-b);
@@ -163,7 +172,7 @@ function flow(el,r,dir){
     <text x="${x1+cw+8}" y="${RB.y+RB.h/2+4}" class="fl-l">${esc(blocName(ro.b,nat))} <tspan class="fl-v">${p1(ro.shareB)}</tspan></text>
     <text x="${x0+cw/2}" y="12" text-anchor="middle" class="ax-l">ROUND 1</text><text x="${x1+cw/2}" y="12" text-anchor="middle" class="ax-l">RUN-OFF</text>
   </svg>`;
-  el.innerHTML=svg+`<p class="mstrip-cap">${esc(blocName(ro.winner,nat))} wins round two with ${p1(Math.max(ro.shareA,ro.shareB))}. Everyone else's votes ${dir==='aff'||!dir?`follow their candidates' loyalties: ${p0(toA/(pool||1))} go to ${esc(blocName(ro.a,nat))}`:'split '+(dir==='toA'?`70/30 toward ${esc(blocName(ro.a,nat))}`:dir==='toB'?`70/30 toward ${esc(blocName(ro.b,nat))}`:'50/50')}.</p>`;
+  el.innerHTML=svg+`<p class="mstrip-cap">${ro.winner?esc(blocName(ro.winner,nat))+' wins round two with '+p1(Math.max(ro.shareA,ro.shareB))+'.':'The run-off is tied at 50%; no winner is assigned.'} Everyone else's votes ${dir==='aff'||!dir?`follow their candidates' loyalties; unallocated preferences split evenly. ${p0(toA/(pool||1))} of the combined pool goes to ${esc(blocName(ro.a,nat))}`:'split '+(dir==='toA'?`70/30 toward ${esc(blocName(ro.a,nat))}`:dir==='toB'?`70/30 toward ${esc(blocName(ro.b,nat))}`:'50/50')}.</p>`;
 }
 
 /* ── Team A share in every county against the 25% line (Swing counties tab) ── */

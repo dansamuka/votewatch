@@ -85,25 +85,29 @@ const A138=(()=>{
   }
 
   // Build integer tallies from a simulated result. Each county's valid votes are rounded once
-  // and split across contestants by largest remainder; out-of-county votes (oocShare of the
-  // county total) are split in proportion to the national result.
-  function fromSim(ctyRes,nat,oocShare=0){
+  // and split across contestants by largest remainder. Out-of-county votes (oocShare of the
+  // county total) enter the test only with an explicit split (oocSplit: {key: weight}). Split
+  // in proportion to the national result they change no share, and rounding them could only
+  // manufacture a boundary flip (an exact tie broken by the leftover vote), so they are left
+  // out; the engine still reports them in the national valid-vote total.
+  function fromSim(ctyRes,nat,oocShare=0,oocSplit=null){
     const others=(nat&&nat.others)||[];
     const keys=['inc',...(nat&&nat.B&&nat.B.members&&nat.B.members.length?['opp']:[]),...others.map(o=>o.key)];
-    const counties=ctyRes.map(c=>{
+    // Vote counts per contestant; rows that carry only shares (i, o) use share × valid votes.
+    const counties=ctyRes.map((c,ci)=>{
       const oSum=others.reduce((s,o)=>s+(c.oc?c.oc[o.idx]:0),0);
-      const w=keys.map(k=>k==='inc'?c.iv:k==='opp'?c.ov:(c.oc?c.oc[others.find(o=>o.key===k).idx]:0));
-      w.push(Math.max(0,c.tfv-oSum));                       // votes for minor candidates outside any team
+      const iv=c.iv??(c.i||0)*c.tv,ov=c.ov??(c.o||0)*c.tv;
+      const w=keys.map(k=>k==='inc'?iv:k==='opp'?ov:(c.oc?c.oc[others.find(o=>o.key===k).idx]:0));
+      w.push(Math.max(0,(c.tfv??0)-oSum));                  // unallocated votes: in the denominator, no candidate
       const v=largestRemainder(c.tv,w),valid={};
       keys.forEach((k,j)=>valid[k]=v[j]);valid.minor=v[keys.length];
-      return{code:c.code||c.name,valid};
+      return{code:c.code||c.name||'county-'+ci,valid};
     });
     let ooc={};
-    if(oocShare>0){
-      const nat_=keys.map(k=>counties.reduce((s,c)=>s+Number(c.valid[k]),0));
-      nat_.push(counties.reduce((s,c)=>s+Number(c.valid.minor),0));
-      const D=Math.round(oocShare*nat_.reduce((a,b)=>a+b,0)),v=largestRemainder(D,nat_);
-      keys.forEach((k,j)=>ooc[k]=v[j]);ooc.minor=v[keys.length];
+    if(oocShare>0&&oocSplit){
+      const N=counties.reduce((s,c)=>s+Object.values(c.valid).reduce((a,b)=>a+Number(b),0),0);
+      const ks=[...keys,'minor'],v=largestRemainder(Math.round(oocShare*N),ks.map(k=>oocSplit[k]||0));
+      ks.forEach((k,j)=>ooc[k]=v[j]);
     }
     return evaluate(counties,ooc,{eligible:keys});
   }

@@ -109,6 +109,10 @@ export function runEngineGateTests(V, ok) {
   ok(rj.ctyRes.every((c, j) => c.tv < r.ctyRes[j].tv && Math.abs(c.cv - r.ctyRes[j].cv) < 1e-6 * c.cv && Math.abs(c.i - r.ctyRes[j].i) < 1e-12 && Math.abs(c.o - r.ctyRes[j].o) < 1e-12), 'Ballots: doubling rejected ballots lowers valid votes and leaves every county share unchanged');
   const gj = V.A138.fromSim(rj.ctyRes, rj.nat, V.OOC_SHARE), g0 = V.A138.fromSim(r.ctyRes, r.nat, V.OOC_SHARE);
   ok(gj.N < g0.N && gj.gates.inc.countiesQualified === g0.gates.inc.countiesQualified, 'Ballots: the Art. 138 denominator shrinks with rejected ballots; county qualification is unchanged');
+  // out-of-county votes enter the gate only with an explicit split; a proportional split is
+  // share-neutral and is not rounded into the test
+  const gp = V.A138.fromSim(r.ctyRes, r.nat, V.OOC_SHARE), gs = V.A138.fromSim(r.ctyRes, r.nat, V.OOC_SHARE, { inc: 0.47, opp: 0.53 });
+  ok(gp.N === g0.N && gs.N > g0.N && gs.gates.inc.countiesQualified === g0.gates.inc.countiesQualified, 'Ballots: out-of-county votes join the national gate only with an explicit split, and never a county test');
 }
 
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/')}` || process.argv[1].endsWith('test-article138.mjs')) {

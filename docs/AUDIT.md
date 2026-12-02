@@ -1,10 +1,11 @@
 # VoteWatch 2027: method and audit
 
-This file has two parts. **Current method (v11.0)** describes what the live engine
-does. **Version history** below it is the archived record of earlier versions:
-where it conflicts with the current method, the current method applies.
+The method notes below originated in v11.0 (4 October 2026). The
+[1 December control and computation audit](CONTROL_AUDIT_2026-12-01.md) records the
+latest corrections, coverage and limitations and takes precedence over older
+examples or archived results in this file.
 
-# Current method (v11.0, 4 Oct 2026)
+# Current method (amended 1 December 2026)
 
 ## Data
 
@@ -17,15 +18,16 @@ where it conflicts with the current method, the current method applies.
 | 2022 turnout | Atlas official Form 34B turnout for 186 constituencies, the checked tally for the other 104 | — |
 | 2017 history | County results (ELOG compilation of IEBC county results, via the engine repo): Kenyatta share, Odinga share, turnout | compiled, not IEBC primary |
 | 2013 history | Removed: the shares on file contradicted the 2013 county winner in 9 counties | — |
-| Polls, 2026 | `POLLS` in `data/context.js`; Mizani and Politrack held out of the central case | — |
+| Polls, 2026 | `POLLS` in `data/context.js`; default all-published view, separate validated-only eligibility; three-calendar-month window by default, full history available | Dec 1 Infotrak primary report pending review; excluded from validated-only |
 | Polls, 2013–2022 | Final validated polls vs results, `data/history.js` | sourced per poll |
-| Undecided | TIFA Jun 2026: 20% nationally; Infotrak Jul 2026: 26% in Mt Kenya. Other regions share one rate that keeps the national average at 20% | only one region published |
+| Undecided | National estimate uses the selected polling source/window weights. Historical regional assumptions remain separately dated; non-Mt Kenya regions adjust to preserve the selected national average | regional assumptions are not new polling |
 
 ## Engine
 
-1. **Candidate levels.** Validated polls weighted by recency (180-day), sample
-   size and pollster quality; one to three polls are pulled toward a 0.5% prior
-   (55% / 75% / 90% weight). "All published polls" is a sensitivity switch.
+1. **Candidate levels.** Polls in the selected source view and period are weighted
+   by recency (180-day), sample size and pollster quality; one to three polls are
+   pulled toward a 0.5% prior (55% / 75% / 90% weight). Defaults: all published,
+   last three calendar months. Validated-only and full history remain comparisons.
 2. **Geography.** Iterative proportional fitting spreads each candidate's level
    across 1,450 wards: county-group strength from 2026 regional polls (`g`,
    hand-calibrated) × the constituency's 2022 result, softened by a square root ×
@@ -33,7 +35,10 @@ where it conflicts with the current method, the current method applies.
 3. **Teams and tickets.** Presidential candidates keep all their supporters;
    running mates keep the follow-through slider (65%); others follow
    candidate-by-region priors (`TRANSFER_PRIORS`). Those who leave stay home,
-   cross (more where the other side is locally strong) or vote elsewhere.
+   cross (more where the other side is locally strong) or retain unallocated
+   preferences. The off-ticket slider preserves priors at its default and respects
+   0%/100% endpoints. Routing weights normalize after local-strength adjustment;
+   no named candidate inherits the unexplained pool.
 4. **Undecided voters.** Polls are shares of decided voters, so by default the
    undecided split in proportion. Separate sensitivities test the A/B break,
    movement to other contestants and turnout of the undecided cohort. The A/B
@@ -49,8 +54,10 @@ where it conflicts with the current method, the current method applies.
    The national error is calibrated (`ERR_SCALE`, `scripts/calibrate-error.mjs`) so
    team A's two-way share varies by 4.1 points, the RMS miss of 2013–2022.
    Failed draws are counted and excluded; the data-quality panel reports them.
-8. **Article 138.** Outright win needs over 50% and 25% in 24 counties; otherwise
-   the top two meet. Run-off transfers follow candidate-by-region priors
+8. **Article 138.** Each named contestant needs over 50% and 25% in 24 counties
+   to win outright; otherwise the top two named contestants meet, if available.
+   Unallocated preferences cannot win or qualify and split evenly in the neutral
+   run-off sensitivity. Exact run-off ties remain unresolved. Run-off transfers follow candidate-by-region priors
    (`RUNOFF_INC_PRIORS`) with a shock per eliminated contestant. Deterministic
    views keep round-two turnout neutral; Monte Carlo adds zero-mean finalist and
    transfer-voter remobilisation uncertainty because Kenya has no observed
@@ -59,6 +66,7 @@ where it conflicts with the current method, the current method applies.
    and 25% odds, and the spread across the preset line-ups (structural).
 10. **Events.** News events are listed in Signals with no vote effect. The "Test
     events" sandbox applies made-up effects for sensitivity testing only.
+    Switching it off clears active effects and restores the central calculation.
 
 ## Validation
 
