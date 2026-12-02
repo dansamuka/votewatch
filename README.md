@@ -18,7 +18,7 @@ Live: https://dansamuka.github.io/votewatch/
    **Default ("Three-way split")**, a testing baseline rather than a forecast:
    - A, Broad-based government: Ruto for president, Kithure Kindiki as running
      mate; Oburu Odinga (ODM's government wing) on the team, off the ticket
-   - B, United opposition: Kalonzo Musyoka for president, Edwin Sifuna as
+   - B, United opposition: Edwin Sifuna for president, Kalonzo Musyoka as
      running mate; Babu Owino, Gachagua, Maraga, Karua, Orengo and Omtata on
      the team, off the ticket
    - C, Third force: Fred Matiang'i for president, Ndindi Nyoro as running

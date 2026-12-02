@@ -28,8 +28,8 @@ const TO_SIG={
 // Every candidate in data/context.js is on exactly one team or runs solo.
 // Team A is Ruto's side (Ruto is fixed there); team B is the main challenger
 // slot; teams C/D and solo candidates make up "others".
-// Default line-up (Oct 2026 testing baseline): the broad-based government
-// (Ruto–Kindiki, Oburu Odinga's ODM wing off the ticket) vs a Kalonzo–Sifuna
+// Default line-up (Dec 2026 testing baseline): the broad-based government
+// (Ruto–Kindiki, Oburu Odinga's ODM wing off the ticket) vs a Sifuna–Kalonzo
 // United opposition (Gachagua backing it from off the ticket), with Matiang'i–
 // Nyoro running as a third force so their bases split the opposition vote. 65% of a
 // running mate's supporters follow: bases of former rivals transfer poorly.
@@ -39,14 +39,14 @@ function defaultCfg(){
     [['William Ruto','Oburu Odinga'],
      ['Kalonzo Musyoka','Edwin Sifuna','Babu Owino','Rigathi Gachagua','David Maraga','Martha Karua','James Orengo','Okiya Omtata'],
      ["Fred Matiang'i",'Ndindi Nyoro']],65,
-    [{p:'William Ruto',r:'pick:kindiki'},{p:'Kalonzo Musyoka',r:'Edwin Sifuna'},{p:"Fred Matiang'i",r:'Ndindi Nyoro'}]);
+    [{p:'William Ruto',r:'pick:kindiki'},{p:'Edwin Sifuna',r:'Kalonzo Musyoka'},{p:"Fred Matiang'i",r:'Ndindi Nyoro'}]);
 }
 // Same line-up without the third force: Matiang'i and Nyoro back the United opposition from off the ticket
 function noThirdForceCfg(){
   return presetCfg(['Broad-based government','United opposition'],
     [['William Ruto','Oburu Odinga'],
      ['Kalonzo Musyoka','Edwin Sifuna',"Fred Matiang'i",'Rigathi Gachagua','Babu Owino','Ndindi Nyoro','David Maraga','Martha Karua','James Orengo','Okiya Omtata']],65,
-    [{p:'William Ruto',r:'pick:kindiki'},{p:'Kalonzo Musyoka',r:'Edwin Sifuna'}]);
+    [{p:'William Ruto',r:'pick:kindiki'},{p:'Edwin Sifuna',r:'Kalonzo Musyoka'}]);
 }
 // Ruto vs the four highest-polling challengers (the engine dashboard default)
 function topFourCfg(){
@@ -128,14 +128,14 @@ const RT_ZERO=Object.fromEntries(RT_REGIONS.map(r=>[r.k,0]));
 // rather than built into the default (which leaves every region at its 2022 turnout).
 const RT_UNEVEN={mtk:-12,rift:2,nyz:-3,kmb:4,cst:-5,wst:-5,nbi:0,ne:0};
 const SCENS=[
-  {id:'s0',tier:'Three-way split',c:'#b86a10',t:'Default: Ruto–Kindiki vs Kalonzo–Sifuna, with a Matiang\'i–Nyoro third force',
-    d:'Ruto runs with Kindiki; Oburu Odinga\'s ODM wing backs him from off the ticket. Kalonzo heads the United opposition with Sifuna as running mate and Gachagua behind them. Matiang\'i and Nyoro run their own ticket and split the opposition vote. 65% of a running mate’s supporters follow. Every region votes at its 2022 turnout.',
+  {id:'s0',tier:'Three-way split',c:'#b86a10',t:'Default: Ruto–Kindiki vs Sifuna–Kalonzo, with a Matiang\'i–Nyoro third force',
+    d:'Ruto runs with Kindiki; Oburu Odinga\'s ODM wing backs him from off the ticket. Sifuna heads the United opposition with Kalonzo as running mate and Gachagua behind them. Matiang\'i and Nyoro run their own ticket and split the opposition vote. 65% of a running mate’s supporters follow. Every region votes at its 2022 turnout.',
     cfg:defaultCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
   {id:'s0t',tier:'Three-way split, uneven turnout',c:'#b86a10',turnoutOnly:true,t:'The default line-up with lower turnout in Mt Kenya, the Coast, Western and Nyanza',
     d:'Same line-up as the default. Turnout assumption, not measured: Mt Kenya −12%, Coast and Western −5%, Nyanza −3%, Ukambani +4%, the Rift +2%, each relative to the region\'s 2022 turnout. Left out of the structural range because the line-up is the same.',
     cfg:defaultCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_UNEVEN}}},
   {id:'s0b',tier:'No third force',c:'#b86a10',t:'Same line-up, Matiang\'i and Nyoro stay with the opposition',
-    d:'As the default, but Matiang\'i and Nyoro back the Kalonzo–Sifuna ticket from off the ticket instead of running their own. Compare with the default to see what a third force costs the opposition.',
+    d:'As the default, but Matiang\'i and Nyoro back the Sifuna–Kalonzo ticket from off the ticket instead of running their own. Compare with the default to see what a third force costs the opposition.',
     cfg:noThirdForceCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
   {id:'s1',tier:'Ruto vs the top four',c:'#b86a10',t:'Kalonzo, Sifuna, Matiang\'i and Babu Owino on one ticket',
     d:'The four highest-polling challengers combine; Gachagua and the rest run solo. Matches the engine dashboard defaults.',
