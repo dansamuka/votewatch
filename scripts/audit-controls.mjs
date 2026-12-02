@@ -208,9 +208,37 @@ test('National error widens with the days left before election day',()=>{
   near(V.HORIZON,Math.min(2,1+V.daysToElection()/200),1e-12,'horizon factor follows the days to 10 Aug 2027');
   check(V.HORIZON>=1&&V.HORIZON<=2,'horizon factor stays between 1 and 2');
 });
+test('A named run-off pairing reports its own share of runs, not the share of any run-off',()=>{
+  const sc=V.activeScenarios().find(s=>s.id==='s3'),p={...V.scenarioParams(sc),so:5};
+  V.seedRng('audit-pairing');const m=V.mc(p,400),r=V.sim(p,false,false,false),pr=V.r2pair(r.nat);
+  const share=V.runoffPairShare(m,pr),key=[pr.a,pr.b].sort().join('|');
+  near(share,m.ro*(m.pairs[key]||0),1e-12,'pairing share comes from the simulated pairing counts');
+  check(Object.keys(m.pairs).length>1&&share<m.ro-0.05,'with several pairings the named pair is below the run-off share');
+  near(Object.values(m.pairs).reduce((a,b)=>a+b,0),1,1e-9,'pairing shares of the run-off draws add up to one');
+  const d=V.mc({},200),dp=V.r2pair(V.sim({},false,false,false).nat);
+  if(Object.keys(d.pairs).length===1)near(V.runoffPairShare(d,dp),d.ro,1e-12,'with one pairing the two shares agree');
+});
+test('A third-force test event never creates protest votes',()=>{
+  const cfg=copy(V.S.cfg);V.CANDIDATES.forEach(c=>cfg.assign[c.name]=c.name==='William Ruto'?0:1);
+  V.S.shocks=[{cl:'Mt Kenya',tf:0.1,eff:1}];V.S.live=true;
+  const r=V.sim({cfg},false,true,false);near(r.nat.unallocated,0,1e-12,'no named third contestant: the event has no effect');
+  near(r.nat.i+r.nat.o,1,1e-9,'votes stay with the named teams');reset();
+});
 test('Report records every numerical setting needed to reproduce the scenario',()=>{
   const s=V.currentScenarioSettings();
-  for(const key of ['pollMode','pollWindow','registerMode','pollBias','youthPreferenceGap','undecidedBreak','undecidedOthers','undecidedTurnout','regionalTurnout','leak','tickets','configuration','testEvents'])check(key in s,'report setting captured: '+key);
+  for(const key of ['pollMode','pollWindow','pollWindowUsed','registerMode','pollBias','youthPreferenceGap','undecidedBreak','undecidedOthers','undecidedTurnout','regionalTurnout','leak','tickets','configuration','testEvents'])check(key in s,'report setting captured: '+key);
+});
+
+// With the protest slider at zero no combination of controls may leave votes outside
+// the named contestants, including line-ups where one team holds every vote.
+let seed0=20261202;const rnd0=()=>{seed0=(Math.imul(seed0,1664525)+1013904223)>>>0;return seed0/4294967296;};
+for(let run=0;run<40;run++)test('Combined controls without the protest slider '+run,()=>{
+  const cfg=copy(initial.cfg),solo=run%4===0;cfg.teams=solo?['A','B']:['A','B','C'].slice(0,2+Math.floor(rnd0()*2));
+  V.CANDIDATES.forEach(c=>cfg.assign[c.name]=solo?0:c.name==='William Ruto'?0:Math.floor(rnd0()*(cfg.teams.length+1))-1);
+  cfg.follow=50+Math.floor(rnd0()*51);cfg.offFollow=Math.floor(rnd0()*101);cfg.route=['third','abstain','all'][run%3];
+  const p={cfg,tf:0,si:rnd0()*24-12,so:rnd0()*24-12,ys:rnd0()*23-5,yg:rnd0()*25,ub:rnd0()*60-30,uo:rnd0()*40-20,ua:rnd0()*60-30,
+    rt:Object.fromEntries(V.RT_REGIONS.map(r=>[r.k,rnd0()*40-20])),reg:{uda:rnd0()>0.5},pollBias:rnd0()>0.5};
+  physical(V.sim(p,false,false,true),0);
 });
 
 // Pairwise/end-point combinations: all controls can be valid individually while

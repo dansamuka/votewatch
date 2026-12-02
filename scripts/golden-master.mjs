@@ -20,7 +20,7 @@ const PIN = { pollMode: 'all', registerMode: 'target', pollWindow: '3m' };
 // The three-month poll window is measured from today, so the check runs on a fixed date.
 const CLOCK = '2026-12-01T12:00:00+03:00';
 const update = process.argv.includes('--update');
-const V = loadModel([], { 'data/context.js': FIXTURE }, { now: CLOCK });
+const V = loadModel([], { overrides: { 'data/context.js': FIXTURE }, now: CLOCK });
 Object.assign(V.S, PIN); V.applyModelBase();
 const readRel = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 if (readRel('data/context.js') !== readRel(FIXTURE))

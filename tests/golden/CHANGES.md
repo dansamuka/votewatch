@@ -87,3 +87,11 @@ share aggregation, a new preset) and changed the structure of `data/context.js`
 (`pollDecidedShares`), so the fixture moves forward to `main`'s copy at 8bea5a0 and the
 snapshot is regenerated: now 29 deterministic cases. County turnout is ballots cast over
 the register, since `tv` is valid votes on this branch.
+
+## Sixth main merge: second review fixes and corrected poll records, PRs #4–#5 (2 Dec 2026)
+
+`main` (e05bbe6) followed corrected upstream poll records, added a poll-window fallback
+and changed the structure of `data/context.js` again (`pollWindowUsed` and related
+helpers), so the fixture moves forward to `main`'s copy at e05bbe6 and the snapshot is
+regenerated. The harness now takes one options object, `loadModel(files, { now,
+overrides })`, combining `main`'s fixed clock with this branch's fixture override.

@@ -41,7 +41,8 @@ function race(el,r,mc,i25,o25){
   const v=verdictOf(mc),pr=r2pair(nat);
   const A=blocName(pr.a,nat),B=blocName(pr.b,nat),cls=k=>k==='inc'?'rv-a':k==='opp'?'rv-b':'';
   el.querySelector('#raceV').innerHTML=v.t==='Run-off'
-    ?`<b>Run-off most common</b> · <b class="${cls(pr.a)}">${esc(A)}</b> vs <b class="${cls(pr.b)}">${esc(B)}</b> <span title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${fq(v.p)} if this line-up runs${typeof S!=='undefined'&&S.mcPending?' · refining…':''}</span>`
+    ?(()=>{const pp=runoffPairShare(mc,pr),other=pp<(mc.ro||0)-0.005;
+      return `<b>Run-off most common</b> · <b class="${cls(pr.a)}">${esc(A)}</b> vs <b class="${cls(pr.b)}">${esc(B)}</b> <span title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${fq(other?pp:v.p)} if this line-up runs${other?' · any run-off '+p0(mc.ro):''}${typeof S!=='undefined'&&S.mcPending?' · refining…':''}</span>`;})()
     :`<b>${esc(v.t)}</b> <span title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${fq(v.p)} if this line-up runs${typeof S!=='undefined'&&S.mcPending?' · refining…':''}</span>`;
   el.querySelector('#raceTot').textContent=Math.round(nat.valid??nat.v).toLocaleString('en-KE');
   // gap annotation: how far the leader is from 50% + 1

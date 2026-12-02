@@ -138,6 +138,7 @@
           <option value="all">Full history</option>
         </select>
         <p class="hint">A rolling three-calendar-month window by poll record date. Existing weights apply within the window; older polls remain in historical charts.</p>
+        <p class="hint c-warn" id="pollWindowNote" role="status" hidden></p>
       </div>
       <div class="sl">
         <label class="sl-top" for="pollBiasSelect"><span>Past poll bias</span></label>
@@ -151,7 +152,7 @@
     <section class="side-sec" aria-labelledby="secAss">
       <h3 class="side-h" id="secAss">Adjust</h3>
       <div class="sl">
-        <p class="hint">A swing moves that team by exactly the set number of points in every ward, taken from the other contestants in proportion to their support.</p>
+        <p class="hint">On its own, a swing moves that team by exactly the set number of points in every ward, taken from the other contestants in proportion to their support (a team holding every vote in a ward cannot lose any). Combined controls apply in order: team A, team B, then the protest vote, each to the shares the last one left.</p>
         <label class="sl-top" for="sl-si"><span>Swing to team A</span><output id="lv-si">±0pp</output></label>
         <input type="range" id="sl-si" list="vwZero" title="Double-click to reset" min="-12" max="12" step="0.5" value="0">
       </div>

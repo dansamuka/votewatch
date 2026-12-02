@@ -1,8 +1,9 @@
 // Political context and national presidential-preference polls (date is tracked in CTX_AS_OF).
 // Polls are taken from the kenya-election-intelligence-engine repo
 // (data/foundation/poll_results_long.json + polls_normalized.json). `eligible`
-// mirrors that repo's model_eligible flag: Mizani and Politrack are shown but
-// held out of averages until their methodology is verified.
+// mirrors that repo's model_eligible flag: polls whose methodology is not yet
+// verified are left out of the "validated only" view and included in the default
+// "all published" view, where they can carry most of the weight.
 // Regional-only polls (e.g. Infotrak "Mulembe Nation", Western only) are excluded.
 
 const CTX_AS_OF='2026-12-01';
@@ -17,20 +18,20 @@ const POLLS=[
   {"uid":"2026_09_25_mizani_africa_preferred_presidential_candidate_https_capitalfm_africa_mizani_poll_ruto_leads_kalonzo_sifuna_in_presidential_preference_survey","date":"2026-09-25","field":"not disclosed","pollster":"Mizani Africa","n":null,"eligible":false,"url":"https://capitalfm.africa/mizani-poll-ruto-leads-kalonzo-sifuna-in-presidential-preference-survey/","r":{"David Maraga":0.1,"Edwin Sifuna":13.2,"Fred Matiang'i":7.7,"Kalonzo Musyoka":27.5,"Martha Karua":0.3,"Ndindi Nyoro":3.1,"Rigathi Gachagua":4.4,"William Ruto":38.7},"review":"NOT_DISCLOSED","undecided":5},
   {"uid":"2026_08_20_swiss_poll_international_preferred_presidential_aspirant_https_capitalfm_africa_kalonzo_emerges_as_leading_opposition_choice_in_2027_race_swiss_poll_shows","date":"2026-08-20","field":"25 July–6 August 2026","pollster":"Swiss Poll International","n":4037,"eligible":true,"url":"https://capitalfm.africa/kalonzo-emerges-as-leading-opposition-choice-in-2027-race-swiss-poll-shows/","r":{"Edwin Sifuna":13,"Fred Matiang'i":11,"Kalonzo Musyoka":22,"Rigathi Gachagua":6,"William Ruto":31}},
   {"uid":"2026_07_31_stats_kenya_preferred_presidential_candidate_https_statskenya_co_ke_at_stats_kenya_about_who_will_win_the_2027_elections_stats_kenya_july_2026_survey_161","date":"2026-07-31","field":"2–31 July 2026","pollster":"Stats Kenya","n":1144,"eligible":true,"url":"https://statskenya.co.ke/at-stats-kenya/about/who-will-win-the-2027-elections-stats-kenya-july-2026-survey/161/","r":{"Edwin Sifuna":13.1,"Fred Matiang'i":7.7,"Kalonzo Musyoka":6.3,"Rigathi Gachagua":5.6,"William Ruto":22},"undecided":25.9,"none":2.6,"didNotSay":15.4,"moe":3.46},
-  {"uid":"2026_07_23_infotrak_research_preferred_presidential_aspirant_https_www_infotrakresearch_com_2743_2","date":"2026-07-13","field":"22–26 June 2026","pollster":"Infotrak Research","n":3000,"eligible":true,"url":"https://www.infotrakresearch.com/2743-2/","r":{"William Ruto":32,"Kalonzo Musyoka":13,"Edwin Sifuna":12,"Fred Matiang'i":12,"Rigathi Gachagua":4,"Babu Owino":3,"David Maraga":2,"Martha Karua":1},"undecided":18,"didNotSay":3,"keep":["date","field","r","undecided","didNotSay"]},
+  {"uid":"2026_07_13_infotrak_research_preferred_presidential_aspirant_https_www_infotrakresearch_com_2743_2","date":"2026-07-13","field":"22–26 June 2026","pollster":"Infotrak Research","n":3000,"eligible":true,"url":"https://www.infotrakresearch.com/2743-2/","r":{"Babu Owino":3,"David Maraga":2,"Edwin Sifuna":12,"Fred Matiang'i":12,"Kalonzo Musyoka":13,"Martha Karua":1,"Rigathi Gachagua":4,"William Ruto":32},"undecided":18,"didNotSay":3,"other":1},
   {"uid":"2026_05_14_tifa_research_preferred_presidential_aspirant_https_www_tifaresearch_com_wp_content_uploads_2023_03_tifa_research_political_alignments_and_2027_election_prospects_14_may","date":"2026-05-14","field":"May 2026","pollster":"TIFA Research","n":2013,"eligible":true,"url":"https://www.tifaresearch.com/wp-content/uploads/2023/03/TIFA-Research_Political-Alignments-and-2027-Election-Prospects_14-May-2026.pdf","r":{"Edwin Sifuna":9,"Fred Matiang'i":16,"Kalonzo Musyoka":19,"Rigathi Gachagua":6,"William Ruto":24}},
   {"uid":"2026_03_29_stats_kenya_preferred_presidential_candidate_https_statskenya_co_ke_at_stats_kenya_about_who_will_win_the_2027_kenya_presidential_elections_stats_kenya_survey_155","date":"2026-03-29","field":"9–29 March 2026","pollster":"Stats Kenya","n":1102,"eligible":true,"url":"https://statskenya.co.ke/at-stats-kenya/about/who-will-win-the-2027-kenya-presidential-elections-stats-kenya-survey/155/","r":{"Edwin Sifuna":8.2,"Fred Matiang'i":13.4,"Kalonzo Musyoka":7.6,"Rigathi Gachagua":3.8,"William Ruto":27.3},"undecided":26.6,"none":3,"didNotSay":7.4,"moe":3.51},
   {"uid":"2025_12_28_infotrak_research_preferred_presidential_aspirant_https_nation_africa_kenya_news_politics_ruto_leads_in_popularity_poll_babu_owino_tipped_for_luo_kingpin_after_raila_dea","date":"2025-12-28","field":"19–20 December 2025","pollster":"Infotrak Research","n":1000,"eligible":true,"url":"https://nation.africa/kenya/news/politics/ruto-leads-in-popularity-poll-babu-owino-tipped-for-luo-kingpin-after-raila-death-infotrak-5310226","r":{"Babu Owino":7,"David Maraga":2,"Edwin Sifuna":0.2,"Fred Matiang'i":13,"Kalonzo Musyoka":12,"Martha Karua":2,"Rigathi Gachagua":5,"William Ruto":28}},
-  {"uid":"2025_11_01_tifa_research_preferred_presidential_aspirant_https_www_tifaresearch_com_wp_content_uploads_2023_03_tifa_research_political_alignments_and_2027_election_prospects_14_may","date":"2025-11-17","field":"10–17 November 2025 (date is fieldwork end; figures as reported in TIFA's 14 May 2026 release)","pollster":"TIFA Research","n":2053,"eligible":true,"url":"https://www.tifaresearch.com/wp-content/uploads/2023/03/TIFA-Research_Political-Alignments-and-2027-Election-Prospects_14-May-2026.pdf","r":{"Edwin Sifuna":10,"Fred Matiang'i":16,"Kalonzo Musyoka":18,"Rigathi Gachagua":8,"William Ruto":25},"keep":["date","field"]}
+  {"uid":"2025_11_17_tifa_research_preferred_presidential_aspirant_https_www_tifaresearch_com_wp_content_uploads_2023_03_tifa_research_political_alignments_and_2027_election_prospects_14_may","date":"2025-11-17","field":"10–17 November 2025","pollster":"TIFA Research","n":2053,"eligible":true,"url":"https://www.tifaresearch.com/wp-content/uploads/2023/03/TIFA-Research_Political-Alignments-and-2027-Election-Prospects_14-May-2026.pdf","r":{"Edwin Sifuna":10,"Fred Matiang'i":16,"Kalonzo Musyoka":18,"Rigathi Gachagua":8,"William Ruto":25}}
 ];
 
-// A poll regrouped by the current teams (decided voters, undecided dropped):
-// team A, team B, and everyone else. Uses the live team assignment S.cfg.
+// A poll regrouped by the current teams: team A, team B and everyone else, as shares
+// of decided respondents computed exactly as the model does (pollDecidedShares: the
+// listed names plus "other" in the denominator). Uses the live team assignment S.cfg.
 function pollTeams(p){
-  const b={inc:0,opp:0,tf:0},asg=(typeof S!=="undefined"&&S.cfg&&S.cfg.assign)||{};
-  for(const [name,v] of Object.entries(p.r)){const t=asg[name];b[t===0?"inc":t===1?"opp":"tf"]+=v;}
-  const t=b.inc+b.opp+b.tf||1;
-  return {inc:b.inc/t*100,opp:b.opp/t*100,tf:b.tf/t*100};
+  const asg=(typeof S!=="undefined"&&S.cfg&&S.cfg.assign)||{},d=pollDecidedShares(p)||{},b={inc:0,opp:0};
+  for(const [name,v] of Object.entries(d)){const t=asg[name];if(t===0)b.inc+=v;else if(t===1)b.opp+=v;}
+  return {inc:b.inc,opp:b.opp,tf:Math.max(0,100-b.inc-b.opp)};
 }
 
 // Dated, sourced facts behind the political-context options.
@@ -88,7 +89,7 @@ const COUNTY_GROUP={
   MERU:['Meru','Tharaka - Nithi','Embu']
 };
 const GROUP_LABEL={NE:'North',KAL:'Kalenjin Rift',RIFT:'Mixed Rift',LUO:'Luo Nyanza',GUSII:'Gusii',WEST:'Western',NBI:'Nairobi',COAST:'Coast',KAMBA:'Ukambani',MTK:'Mt Kenya',MERU:'Meru & Embu'};
-const POLL_UNCERTAINTY={"recent":{"validated":{"William Ruto":3.5,"Edwin Sifuna":7.89,"Kalonzo Musyoka":3.5,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":7.84},"all":{"William Ruto":4.76,"Edwin Sifuna":4.62,"Kalonzo Musyoka":4.89,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"George Wajackoyah":7.84,"Martha Karua":3.5,"David Maraga":3.5,"James Orengo":7.84,"Jimi Wanjigi":7.84}},"history":{"validated":{"William Ruto":3.5,"Edwin Sifuna":6.63,"Kalonzo Musyoka":4.72,"Fred Matiang'i":3.5,"Babu Owino":7.84,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5,"Martha Karua":3.5},"all":{"William Ruto":3.8,"Edwin Sifuna":4.6,"Kalonzo Musyoka":3.95,"Fred Matiang'i":3.5,"Babu Owino":7.84,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"George Wajackoyah":7.84,"Martha Karua":3.5,"David Maraga":3.5,"James Orengo":7.84,"Jimi Wanjigi":7.84}}};
+const POLL_UNCERTAINTY={"recent":{"validated":{"William Ruto":3.5,"Edwin Sifuna":7.89,"Kalonzo Musyoka":3.5,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5},"all":{"William Ruto":4.76,"Edwin Sifuna":4.62,"Kalonzo Musyoka":4.89,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"Martha Karua":3.5,"David Maraga":3.5,"George Wajackoyah":3.5,"James Orengo":3.5,"Jimi Wanjigi":3.5}},"history":{"validated":{"William Ruto":3.5,"Edwin Sifuna":6.71,"Kalonzo Musyoka":4.45,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Babu Owino":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5,"Martha Karua":3.5},"all":{"William Ruto":3.88,"Edwin Sifuna":4.63,"Kalonzo Musyoka":3.79,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5,"Martha Karua":3.5,"Babu Owino":3.5,"George Wajackoyah":3.5,"James Orengo":3.5,"Jimi Wanjigi":3.5}}};
 const CANDIDATES=[
   {name:'William Ruto',      lean:'bi',g:{NE:2.3,KAL:2.5,RIFT:1.45,LUO:1.3,GUSII:0.65,WEST:0.55,NBI:0.75,COAST:0.85,KAMBA:0.55,MTK:0.3,MERU:0.55},home:[]},
   {name:'Kalonzo Musyoka',   lean:'bo',g:{KAMBA:4.5,NBI:1.0,COAST:1.0,MTK:0.8,MERU:0.9,RIFT:0.7,WEST:0.55,LUO:0.45,GUSII:0.45,NE:0.5,KAL:0.2},home:['Kitui']},
@@ -152,7 +153,7 @@ function candidatePollEstimate(name,includeHeld=false,window='3m'){
   }
   return{avg:sw?sv/sw:0,polls:n,mean:swR?svR/swR:null,weight:sw};
 }
-function pollUndecidedEstimate(includeHeld=false,window='3m'){
+function pollUndecidedEstimate(includeHeld=false,window=POLL_WINDOW_USED[includeHeld?'all':'validated']){
   let sw=0,sv=0;
   for(const p of POLLS){
     if(!Number.isFinite(p.undecided)||p.undecided<0||p.undecided>100)continue;
@@ -163,7 +164,14 @@ function pollUndecidedEstimate(includeHeld=false,window='3m'){
 // avgVal / avgAll: model levels for the two poll universes; poll / pollAll: weighted
 // means of the published figures (shown in the Teams panel). avg is the active level.
 // A universe with no usable poll in the selected period falls back to its full history.
+// POLL_WINDOW_USED is that effective window per universe; applyModelBase uses it for the
+// candidate levels, their uncertainty and the undecided rate alike, and the page says so.
 const POLL_WINDOW_USED={validated:'3m',all:'3m'};
+// Share of the active average (source view and effective window) that one poll carries.
+function pollActiveWeight(p,includeHeld=false){
+  const win=POLL_WINDOW_USED[includeHeld?'all':'validated'],w=q=>pollDecidedShares(q)?_pollWeight(q,includeHeld,win):0;
+  const tot=POLLS.reduce((a,q)=>a+w(q),0);return tot?w(p)/tot:0;
+}
 function refreshCandidateEstimates(window='3m'){
   const has=held=>POLLS.some(p=>_pollWeight(p,held,window)>0&&pollDecidedShares(p));
   POLL_WINDOW_USED.validated=has(false)?window:'all';POLL_WINDOW_USED.all=has(true)?window:'all';
