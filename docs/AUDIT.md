@@ -171,8 +171,10 @@ uncertainty note under the headline shows the range.
 
 Data corrections made on the way: the Infotrak poll released 13 Jul 2026 (fieldwork
 22–26 June, n=3,000) had Kalonzo Musyoka at 4% instead of 13% and omitted Babu Owino
-(3%), David Maraga (2%) and Martha Karua (1%); the upstream ledger still carries the
-error, so the corrected fields are kept locally (`keep`). The tally's register was wrong
+(3%), David Maraga (2%) and Martha Karua (1%). The upstream ledger
+(kenya-election-intelligence-engine) was corrected the same day, along with the TIFA
+wave dates and a Western Kenya regional poll it had counted as national; both VoteWatch
+rows now follow the corrected upstream records. The tally's register was wrong
 for Baringo North and had not moved with the swapped Kajiado East/West and Maara rows;
 the official 2022 register is used throughout.
 
