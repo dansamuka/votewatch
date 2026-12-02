@@ -21,6 +21,12 @@ const sumBy = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
 runArticle138Tests(V.A138, ok);
 runEngineGateTests(V, ok);
 
+// ── default ticket regression
+for (const cfg of [V.S.cfg, ...V.activeScenarios().filter(sc => ['s0', 's0t', 's0b'].includes(sc.id)).map(sc => sc.cfg)]) {
+  const b = V.ticketOf(cfg, 1);
+  ok(b.p === 'Edwin Sifuna' && b.r === 'Kalonzo Musyoka', 'default and related presets: Sifuna leads Team B with Kalonzo as running mate');
+}
+
 // ── geography and register
 ok(V.CO.length === 47, '47 counties');
 ok(V.WARDS.length === 1450, '1,450 IEBC wards');
@@ -290,7 +296,12 @@ ok(Math.abs(V.COUNTY_SD - bt.calibration.countySD) < 1e-9, 'the model uses the c
 // Newer polling windows may legitimately change the candidate balance; their
 // conservation, inclusion, reproducibility and probability checks remain above.
 V.S.pollWindow='all';V.applyModelBase();
-const reference=V.sim({},false,false,true);
+// These bounds were tuned for the former Kalonzo–Sifuna ticket. Retain that
+// explicit reference configuration rather than moving the historical bounds
+// when the interactive default ticket changes.
+const referenceCfg=JSON.parse(JSON.stringify(V.S.cfg));
+referenceCfg.tickets[1]={p:'Kalonzo Musyoka',r:'Edwin Sifuna'};
+const reference=V.sim({cfg:referenceCfg},false,false,true);
 // Was "below 48%". That bound held only while poll aggregation shrank Babu Owino's single
 // 7% poll to 4.1% nationally (team B's main Luo-strength name); averaged as a decided share
 // across the window he is at 0.4%, and Migori moves from 46.1% to 52.6% for team A. The

@@ -95,3 +95,10 @@ and changed the structure of `data/context.js` again (`pollWindowUsed` and relat
 helpers), so the fixture moves forward to `main`'s copy at e05bbe6 and the snapshot is
 regenerated. The harness now takes one options object, `loadModel(files, { now,
 overrides })`, combining `main`'s fixed clock with this branch's fixture override.
+
+## Seventh main merge: Sifuna–Kalonzo default ticket (2 Dec 2026)
+
+`main` (574e0ab) made Sifuna the Team B presidential candidate with Kalonzo as running
+mate in the default and related presets. Only cases built on those line-ups move
+(national shares by up to 4.7 points in the random settings that use them); the
+snapshot is regenerated. No engine logic changed.
