@@ -18,15 +18,22 @@
 //       constituency's official total (exactly, remainder to the first wards).
 //       The app scales v to the selected register scenario by county
 //       (REGISTER_META in data/counties.js).
-//   tb  the county's turnout base, scaled by the constituency's 2022 turnout relative
-//       to the county's registered-weighted mean (atlas Form 34B turnout where it has
-//       one, else the tally's (valid + rejected) / registered).
+//   tb  the constituency's own 2022 presidential turnout (atlas Form 34B turnout where it
+//       has one, else the tally's (valid + rejected) / registered). It replaced a county
+//       placeholder (turnoutBase, one value per region) that missed some counties by up
+//       to 17 points.
 //   bi, bo  2022 Ruto and Odinga shares of the constituency's candidate votes (wards
 //       share their constituency's result: IEBC publishes no ward-level presidential totals).
-//   cl, dq, vl, yr  county values; dn carried over from the previous ward file by name
+//   cl  the county's region, derived from COUNTY_GROUP in data/context.js (GROUP_CLUSTER
+//       below), so reporting and the engine use one regional scheme.
+//   dq  the county's data-quality tier: the share of its 2022 register in constituencies
+//       whose result has no official read to check against (src 'u' in results2022.js):
+//       high up to 15%, medium up to 35%, low above.
+//   vl, yr  county values; dn carried over from the previous ward file by name
 //       where it matches, else derived from the ward's register size.
-// Also writes data/results2022.js (constituency results) and corrects the 2022 county
-// shares (baseIncumbent2022 / baseOpposition2022) in data/counties.js from the same totals.
+// Also writes data/results2022.js (constituency results) and updates data/counties.js from
+// the same totals: the 2022 shares (baseIncumbent2022 / baseOpposition2022), the 2022
+// turnout (turnout2022), the data-quality tier and the region.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -37,6 +44,13 @@ const root = path.dirname(path.dirname(new URL(import.meta.url).pathname.replace
 const load = (f, name) => { const c = {}; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8') + `;this.${name}=${name};`, c); return c[name]; };
 const CO = load('data/counties.js', 'CO');
 const OLD = load('data/wards.js', 'WD');
+const COUNTY_GROUP = load('data/context.js', 'COUNTY_GROUP');
+// the six reporting regions, one per COUNTY_GROUP (labels as stored; the app renames them)
+const GROUP_CLUSTER = { NE: 'Rift Valley Anchor', KAL: 'Rift Valley Anchor', RIFT: 'Rift Valley Anchor', LUO: 'Nyanza Split',
+  GUSII: 'Nyanza Split', WEST: 'Urban/Protest', NBI: 'Urban/Protest', COAST: 'Coast/Joho', KAMBA: 'Eastern/Ukambani',
+  MTK: 'Mountain Rebel', MERU: 'Mountain Rebel' };
+const clusterOf = new Map(Object.entries(COUNTY_GROUP).flatMap(([g, cs]) => cs.map(c => [c, GROUP_CLUSTER[g]])));
+for (const c of CO) if (!clusterOf.has(c.name)) throw new Error('no COUNTY_GROUP for ' + c.name);
 
 // Quoted CSV (no embedded newlines in this file)
 const csvRow = l => { const o = []; let s = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { s += '"'; i++; } else if (ch === '"') q = false; else s += ch; } else if (ch === '"') q = true; else if (ch === ',') { o.push(s); s = ''; } else s += ch; } o.push(s); return o; };
@@ -109,7 +123,12 @@ for (const [gc, x] of res) {
     x.src = 'c'; nRes--; resplit.push(gc);
   }
 }
-// constituency turnout: atlas official where it has one, else the tally
+// Register: the official 2022 constituency register (atlas, IEBC), not the tally's figure,
+// which is wrong in a few rows (Baringo North) and was not moved with swapped vote fields
+// (Kajiado East/West, Maara), giving impossible turnouts such as 92%.
+let regFixed = 0;
+for (const [gc, x] of res) { const v = consV.get(gc); if (v != null && v !== x.reg) { x.reg = v; regFixed++; } }
+// constituency turnout: atlas official where it has one, else the tally's votes over the official register
 const turnC = new Map([...res].map(([gc, x]) => [gc, turn.has(gc) ? turn.get(gc) : (sumC(x) + x.rej) / (x.reg || 1)]));
 
 
@@ -132,18 +151,19 @@ for (const c of cons) {
   miss.forEach((w, i) => held.set(w.geo_code, each + (i < rest - each * miss.length ? 1 : 0)));
 }
 
-// County mean Form 34B turnout (registered-weighted, published constituencies only)
-const cMean = new Map();
-for (const c of cons) {
-  if (!turnC.has(c.geo_code)) continue;
-  const k = +c.county_code, m = cMean.get(k) || { s: 0, w: 0 }, w = consV.get(c.geo_code) || 0;
-  m.s += turnC.get(c.geo_code) * w; m.w += w; cMean.set(k, m);
-}
-
 const norm = s => String(s).toLowerCase().replace(/[^a-z]/g, '');
 const oldDn = new Map(OLD.map(w => [w.co + '|' + norm(w.w), w.dn]));
 const tidy = s => s.replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim();
 
+
+// data-quality tier: share of the county's 2022 register in unchecked ('u') results
+const dqOf = new Map();
+{
+  const agg = new Map();
+  for (const c of cons) { const x = res.get(c.geo_code), k = +c.county_code, a = agg.get(k) || { u: 0, t: 0 };
+    a.t += x.reg; if (x.src === 'u') a.u += x.reg; agg.set(k, a); }
+  for (const [k, a] of agg) { const f = a.t ? a.u / a.t : 1; dqOf.set(k, f <= 0.15 ? 'high' : f <= 0.35 ? 'medium' : 'low'); }
+}
 
 let dnHit = 0, tbReal = 0;
 const out = wards.map(w => {
@@ -151,9 +171,8 @@ const out = wards.map(w => {
   if (!co) throw new Error('county ' + w.county_code);
   const cg = consOf(w), cRow = byCode.get(cg);
   const v22 = wardV.has(w.geo_code) ? wardV.get(w.geo_code) : held.get(w.geo_code);
-  let tb = co.turnoutBase;
-  const m = cMean.get(co.code);
-  if (turnC.has(cg) && m && m.w) { tb = co.turnoutBase * turnC.get(cg) / (m.s / m.w); if (turn.has(cg)) tbReal++; }
+  if (!turnC.has(cg)) throw new Error('no 2022 turnout for ' + cg);
+  const tb = turnC.get(cg); if (turn.has(cg)) tbReal++;
   const rx = res.get(cg);
   if (!rx) throw new Error('no 2022 result for ' + cg);
   const rt = sumC(rx) || 1;
@@ -164,8 +183,8 @@ const out = wards.map(w => {
   return {
     id: w.geo_code, co: co.name, cs: tidy(cRow.name), w: tidy(w.name), v,
     v22, src: wardV.has(w.geo_code) ? 'g' : 'h',
-    tb: +Math.min(0.85, Math.max(0.3, tb)).toFixed(3),
-    bi: +(rx.ru / rt).toFixed(4), bo: +(rx.ra / rt).toFixed(4), cl: tmpl.cl, dq: tmpl.dq, vl: tmpl.vl, yr: tmpl.yr, dn
+    tb: +Math.min(0.95, Math.max(0.2, tb)).toFixed(3),
+    bi: +(rx.ru / rt).toFixed(4), bo: +(rx.ra / rt).toFixed(4), cl: clusterOf.get(co.name), dq: dqOf.get(co.code), vl: tmpl.vl, yr: tmpl.yr, dn
   };
 });
 
@@ -173,7 +192,7 @@ const tot22 = out.reduce((a, w) => a + w.v22, 0);
 const head = `// Generated by scripts/build-wards.mjs from the Kenya Data Atlas — do not edit by hand.
 // 1,450 IEBC wards; v = 2022 registered voters (IEBC Gazette Notice 7290), scaled by register scenario in the app;
 // v22 = 2022 register; src g = gazetted ward row, h = boundary hold (constituency total split equally);
-// tb = county turnout base scaled by the constituency's 2022 turnout;
+// tb = the constituency's 2022 presidential turnout (official Form 34B where published, else the tally);
 // bi / bo = 2022 Ruto / Odinga share of the constituency's candidate votes (see data/results2022.js).
 `;
 fs.writeFileSync(path.join(root, 'data/wards.js'), head + 'const WD=' + JSON.stringify(out) + ';\n');
@@ -188,6 +207,7 @@ const N = k => R22.reduce((a, x) => a + x[k], 0);
 fs.writeFileSync(path.join(root, 'data/results2022.js'), `// Generated by scripts/build-wards.mjs — do not edit by hand.
 // 2022 presidential election, votes by constituency (290). Source: public tally of IEBC Forms 34B
 // (data/source/pres2022-constituency-tally.csv), checked against the Kenya Data Atlas's official Form 34B reads.
+// reg is the official 2022 constituency register (IEBC Gazette Notice 7290, via the atlas).
 // src: v = matches the official valid-vote total (within 0.5%); r = rescaled to the official total;
 //      c = official total, candidate split re-derived from the county's Form 34C figures (see build-wards.mjs);
 //      s = row had been recorded under another constituency, swapped back; u = no official read to check against.
@@ -195,11 +215,14 @@ fs.writeFileSync(path.join(root, 'data/results2022.js'), `// Generated by script
 const R22=` + JSON.stringify(R22) + ';\n');
 // correct the county 2022 shares in data/counties.js
 const cAgg = new Map();
-R22.forEach(x => { const k = x.co, a = cAgg.get(k) || { ru: 0, ra: 0, t: 0 }; a.ru += x.ru; a.ra += x.ra; a.t += x.ru + x.ra + x.wj + x.mw; cAgg.set(k, a); });
+R22.forEach(x => { const k = x.co, a = cAgg.get(k) || { ru: 0, ra: 0, t: 0, cast: 0, reg: 0 }; a.ru += x.ru; a.ra += x.ra; a.t += x.ru + x.ra + x.wj + x.mw;
+  a.cast += x.ru + x.ra + x.wj + x.mw + x.rej; a.reg += x.reg; cAgg.set(k, a); });
 const wCount = new Map(); out.forEach(w => wCount.set(w.co, (wCount.get(w.co) || 0) + 1));
 // ward counts come from the IEBC registry (the old file still had the 1,457-ward counts)
-const CO2 = CO.map(c => { const a = cAgg.get(c.name); return { ...c, wards: wCount.get(c.name), baseIncumbent2022: +(a.ru / a.t).toFixed(3), baseOpposition2022: +(a.ra / a.t).toFixed(3) }; });
+const CO2 = CO.map(c => { const a = cAgg.get(c.name), { turnoutBase, ...rest } = c;
+  return { ...rest, cluster: clusterOf.get(c.name), dataQuality: dqOf.get(c.code), wards: wCount.get(c.name),
+    baseIncumbent2022: +(a.ru / a.t).toFixed(3), baseOpposition2022: +(a.ra / a.t).toFixed(3), turnout2022: +(a.cast / a.reg).toFixed(3) }; });
 const coSrc = fs.readFileSync(path.join(root, 'data/counties.js'), 'utf8'), coHead = coSrc.slice(0, coSrc.indexOf('const CO='));
 fs.writeFileSync(path.join(root, 'data/counties.js'), coHead + 'const CO=' + JSON.stringify(CO2) + ';\n');
-console.log(`2022 results: ${R22.length} constituencies · matched official ${nOk} · rescaled ${nRes} · re-split from county totals ${resplit.length} · swapped back ${swapped.size} · unchecked ${R22.filter(x => x.src === 'u').length}`);
+console.log(`2022 results: ${R22.length} constituencies · matched official ${nOk} · rescaled ${nRes} · re-split from county totals ${resplit.length} · swapped back ${swapped.size} · unchecked ${R22.filter(x => x.src === 'u').length} · register taken from the atlas in ${regFixed}`);
 console.log(`2022 national: Ruto ${N('ru')} Odinga ${N('ra')} · Ruto share ${(N('ru') / (N('ru') + N('ra') + N('wj') + N('mw')) * 100).toFixed(2)}%`);
