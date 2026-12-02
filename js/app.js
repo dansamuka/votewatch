@@ -79,8 +79,14 @@ const ROUTES={
   all:{l:'Anyone, by local support',d:'Every other contestant, the rival main side included, in proportion to local support'}
 };
 // Teams panel tooltip: what the model does with a candidate's polling
+// Effective polling window for a source view, and its label (with any fallback)
+function pollWindowUsed(pm=S.pollMode){return POLL_WINDOW_USED[pm==='all'?'all':'validated'];}
+function pollWindowLabel(pm=S.pollMode){
+  const used=pollWindowUsed(pm);
+  return used===S.pollWindow?(used==='all'?'Full history':'Last 3 calendar months'):'Full history (no usable poll in the last three months)';
+}
 function pollTip(c){
-  return `${S.pollWindow==='all'?'Full history':'Last 3 months'} · Validated polls: ${c.val?c.poll.toFixed(1)+'% ('+c.polls+(c.polls===1?' poll':' polls')+')':'none'} · all published polls: ${c.pollsAll?c.pollAll.toFixed(1)+'% ('+c.pollsAll+')':'none'} · weighted by recency, sample and pollster · model level, as a share of decided respondents (a poll that omits the name gives it a share of its "other" figure): ${c.avg.toFixed(1)}%`;
+  return `${pollWindowLabel()} · Validated polls: ${c.val?c.poll.toFixed(1)+'% ('+c.polls+(c.polls===1?' poll':' polls')+')':'none'} · all published polls: ${c.pollsAll?c.pollAll.toFixed(1)+'% ('+c.pollsAll+')':'none'} · weighted by recency, sample and pollster · model level, as a share of decided respondents (a poll that omits the name gives it a share of its "other" figure): ${c.avg.toFixed(1)}%`;
 }
 function teamMembers(cfg,ti){return CANDIDATES.filter(c=>cfg.assign[c.name]===ti).sort((a,b)=>b.avg-a.avg).map(c=>c.name);}
 // Running mates for Ruto's team who are not in the presidential polls. Their pull is an
@@ -185,11 +191,15 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // share in proportion to its size, so the total is unchanged. A "+6pp" control then
 // moves its side by 6 points, instead of the (1 - share)/(1 + d) fraction that adding
 // before normalisation delivers. v[3] is the protest vote (candidates outside the model).
+// A side holding every vote in a ward has no one to give votes to, so a negative move
+// there is capped rather than sent to the protest vote, which only its own control sets.
+// Controls apply in order (team A, team B, third force, protest), each to the shares
+// the previous one left, so together they are not additive.
 function pushShare(v,j,d){
   if(!d)return;
-  const o=v[j],n=clamp(o+d,0,1);
-  if(o<1){const f=(1-n)/(1-o);for(let q=0;q<v.length;q++)v[q]=q===j?n:v[q]*f;}
-  else{v[j]=n;v[3]+=1-n;}
+  const o=v[j];if(o>=1)return;
+  const n=clamp(o+d,0,1),f=(1-n)/(1-o);
+  for(let q=0;q<v.length;q++)v[q]=q===j?n:v[q]*f;
 }
 
 let RNG_SOURCE=null;
@@ -304,7 +314,10 @@ function applyModelBase(){
     ws.map((w,i)=>[raw[i]-Math.floor(raw[i]),i]).sort((a,b)=>b[0]-a[0]).slice(0,Math.max(0,left)).forEach(([,i])=>ws[i].voters++);
   });
   REG_TOTAL=CO.reduce((a,c)=>a+c.projectedVoters2027,0);
-  UNDECIDED.national=pollUndecidedEstimate(pm==='all',pw);
+  // the window actually used for this source view: the selected one, or full history
+  // when it holds no usable poll; levels, uncertainty and the undecided rate share it
+  const pwe=pollWindowUsed(pm);
+  UNDECIDED.national=pollUndecidedEstimate(pm==='all',pwe);
   setErrorScale(ERR_SCALE);
   // undecided share per ward
   // regional ratios (same-poll ratio to the national rate) scaled so the
@@ -316,10 +329,12 @@ function applyModelBase(){
   CANDIDATES.forEach(c=>{
     c.avg=pm==='all'?c.avgAll:c.avgVal;
     c.pollActive=pm==='all'?c.pollAll:c.poll;
-    c.me=POLL_UNCERTAINTY[pw==='all'?'history':'recent'][pm==='all'?'all':'validated'][c.name]??7.84;
+    c.me=POLL_UNCERTAINTY[pwe==='all'?'history':'recent'][pm==='all'?'all':'validated'][c.name]??7.84;
   });
   WT=WARDS.map(w=>w.voters*w.toBase);WT_SUM=WT.reduce((a,b)=>a+b,0);
   CAND=buildCand();
+  const wn=$('#pollWindowNote');
+  if(wn){wn.hidden=pwe===pw;wn.textContent=pwe===pw?'':'No usable poll in the last three months for this source view, so candidate levels, their uncertainty and the undecided rate all use the full history.';}
   if(typeof _cfgCache!=='undefined')_cfgCache.clear();
 }
 // Share of each candidate's poll error that is their own (the rest is the common
@@ -549,7 +564,9 @@ function sim(params={},noise=false,shocks=true,capWards=false){
     // other named contestants when there are any.
     pushShare(v,0,F.rmBoost[wi]+si+ssh+csi);
     if(hasB)pushShare(v,1,so);
-    if(stf)pushShare(v,v[2]>0?2:3,stf);
+    // a third-force test event moves named contestants only; where none has local
+    // support it has no effect (it never creates protest votes)
+    if(stf&&v[2]>0)pushShare(v,2,stf);
     pushShare(v,3,tf);
     const si_=v[0],so_=v[1],st_=v[2]+v[3];
 
@@ -700,6 +717,14 @@ function firstRoundWinner(r){
   if(n.B&&n.B.members.length)contenders.push({key:'opp',share:n.o,county:c=>c.o});
   for(const x of n.others||[])contenders.push({key:x.key,share:x.share,county:c=>(c.oc?.[x.idx]||0)/(c.tv||1)});
   return contenders.find(x=>x.share>0.5&&r.ctyRes.filter(c=>x.county(c)>=0.25).length>=CTY_N)?.key||null;
+}
+// Share of all simulations in which round two is this particular pairing (mc_.pairs
+// holds each pairing's share of the run-off draws); the share of runs that go to any
+// run-off is mc_.ro.
+function runoffPairShare(mc_,pr){
+  if(!pr||pr.available===false||!pr.a||!pr.b)return 0;
+  const k=[pr.a,pr.b].sort().join('|');
+  return (mc_.ro||0)*((mc_.pairs||{})[k]||0);
 }
 function mostLikelyOutcome(mc_){
   const choices=[{type:'runoff',key:null,p:mc_.ro||0},{type:'unresolved',key:null,p:mc_.unresolved||0}];
@@ -1608,14 +1633,14 @@ function rWardDrill(wardRes){
   </tr>`;}).join('')}</tbody>`;
 }
 
-// Poll trend: team A and team B across every poll, oldest to newest; held-out polls hollow
+// Poll trend: team A and team B across every poll, oldest to newest; polls outside the current average hollow
 function pollTrend(){
   const ps=[...POLLS].sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(p=>({p,b:pollTeams(p)}));
   if(ps.length<2)return '';
   const vals=ps.flatMap(x=>[x.b.inc,x.b.opp]),lo=Math.floor(Math.min(...vals)/5)*5-2,hi=Math.ceil(Math.max(...vals)/5)*5+2;
   const W=300,H=56,X=i=>(i/(ps.length-1)*W).toFixed(1),Y=v=>(H-(v-lo)/(hi-lo)*H).toFixed(1);
   const line=(k,c)=>`<polyline class="ln" style="stroke:${c}" points="${ps.map((x,i)=>X(i)+','+Y(x.b[k])).join(' ')}"/>`+
-    ps.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.b[k])}" r="3" class="${x.p.eligible?'':'held'}" style="${x.p.eligible?'fill':'stroke'}:${c}"><title>${mapEsc(x.p.pollster)} ${x.p.date}: ${x.b[k].toFixed(0)}%</title></circle>`).join('');
+    ps.map((x,i)=>{const on=pollActiveWeight(x.p,S.pollMode==='all')>0;return `<circle cx="${X(i)}" cy="${Y(x.b[k])}" r="3" class="${on?'':'held'}" style="${on?'fill':'stroke'}:${c}"><title>${mapEsc(x.p.pollster)} ${x.p.date}: ${x.b[k].toFixed(0)}%${on?'':' (not in the current average)'}</title></circle>`;}).join('');
   const f=ps[0].b,l=ps[ps.length-1].b;
   return `<div class="poll-trend"><span class="eyebrow">Trend</span>
     <svg viewBox="-4 -4 ${W+8} ${H+8}" role="img" aria-label="Across ${ps.length} polls ${mapEsc(S.cfg.teams[0])} went from ${f.inc.toFixed(0)}% to ${l.inc.toFixed(0)}% and ${mapEsc(S.cfg.teams[1]||'team B')} from ${f.opp.toFixed(0)}% to ${l.opp.toFixed(0)}%">${line('opp','var(--team-b)')}${line('inc','var(--team-a)')}</svg></div>`;
@@ -1665,18 +1690,19 @@ function rIntel(){
     <div class="u-meta u-lh-snug">${r.e}</div>
   </div>`).join('');
 
-  $('#methNotes').innerHTML=`<strong>How it works</strong><br>Each poll is first turned into shares of its decided respondents; a candidate a poll does not list shares that poll's "other" figure. The shares are averaged over the selected window, weighted by recency, sample size and pollster quality (all published polls by default; "Validated polls only" drops the polls that have not published their method). Each candidate's level is then spread across Kenya's 1,450 IEBC wards, weighted by each ward's 2022 register (IEBC Gazette Notice 7290) and its constituency's 2022 turnout, using the candidate's home regions and each constituency's 2022 presidential result (IEBC Forms 34B). Teams add up their members' support, minus supporters who don't follow; those who leave cross to the rival team by candidate-by-region priors, and the rest go where the "Where do supporters who leave go?" setting sends them (by default to third parties up to each one's local support, then to staying home). The protest-vote slider is the only share that goes to no modelled candidate; it counts as votes for candidates outside the model. Every control labelled in points moves its side by exactly that many points. Young voters back team A less than older voters, which matters when youth turnout changes. Registered voters follow the selected register scenario. The model then runs the election up to 5,000 times with random polling error: the national error matches how far Kenya's final polls missed in 2013–2022, widened for the time left before election day. An outright win needs over 50% nationally and 25% in 24 counties; otherwise the top two go to a run-off, won by most votes, in which each eliminated contestant's voters split by candidate-by-region priors (weighted by each member's local support), with one shock per contestant in each simulation that leaves every region's average at its prior. This is a scenario tool, not a forecast.`;
+  $('#methNotes').innerHTML=`<strong>How it works</strong><br>Each poll is first turned into shares of its decided respondents; a candidate a poll does not list shares that poll's "other" figure. The shares are averaged over the selected window, weighted by recency, sample size and pollster quality (all published polls by default; "Validated polls only" drops the polls that have not published their method). Each candidate's level is then spread across Kenya's 1,450 IEBC wards, weighted by each ward's 2022 register (IEBC Gazette Notice 7290) and its constituency's 2022 turnout, using the candidate's home regions and each constituency's 2022 presidential result (IEBC Forms 34B). Teams add up their members' support, minus supporters who don't follow; those who leave cross to the rival team by candidate-by-region priors, and the rest go where the "Where do supporters who leave go?" setting sends them (by default to third parties up to each one's local support, then to staying home). The protest-vote slider is the only share that goes to no modelled candidate; it counts as votes for candidates outside the model. On its own, every control labelled in points moves its side by exactly that many points wherever the votes exist to move; combined, they apply in order (team A, team B, third force, protest), each to the shares the last one left. Young voters back team A less than older voters, which matters when youth turnout changes. Registered voters follow the selected register scenario. The model then runs the election up to 5,000 times with random polling error: the national error matches how far Kenya's final polls missed in 2013–2022, widened for the time left before election day. An outright win needs over 50% nationally and 25% in 24 counties; otherwise the top two go to a run-off, won by most votes, in which each eliminated contestant's voters split by candidate-by-region priors (weighted by each member's local support), with one shock per contestant in each simulation that leaves every region's average at its prior. This is a scenario tool, not a forecast.`;
 
   // small multiples: one bar per poll, split by the current teams
   const sm=$('#pollsSM');
-  if(sm)sm.innerHTML=POLLS.map(p=>{const b=pollTeams(p);return `<div class="psm-r${p.eligible?'':' held'}">
-    <span class="psm-l"><b>${mapEsc(p.pollster)}</b><span>${p.date}${p.eligible?'':' · held out'}</span></span>
+  const inAll=S.pollMode==='all';
+  if(sm)sm.innerHTML=POLLS.map(p=>{const b=pollTeams(p),w=pollActiveWeight(p,inAll);return `<div class="psm-r${w>0?'':' held'}">
+    <span class="psm-l"><b>${mapEsc(p.pollster)}</b><span>${p.date} · ${w>0?`${pct(w,0)} weight`:'not in average'}${p.eligible?'':' · unverified'}</span></span>
     <span class="psm-bar" role="img" aria-label="${mapEsc(S.cfg.teams[0])} ${b.inc.toFixed(0)}%, ${mapEsc(S.cfg.teams[1]||'B')} ${b.opp.toFixed(0)}%, others ${b.tf.toFixed(0)}%">
       <i style="width:${b.inc}%;background:var(--team-a)"></i><i style="width:${b.opp}%;background:var(--team-b)"></i><i style="width:${b.tf}%;background:var(--line-2)"></i></span>
-    <span class="psm-v"><b class="c-team-a">${b.inc.toFixed(0)}</b> · <b class="c-team-b">${b.opp.toFixed(0)}</b></span></div>`;}).join('')+pollTrend()+`<p class="hint mt8">Decided voters only. Orange = ${mapEsc(S.cfg.teams[0])}, blue = ${mapEsc(S.cfg.teams[1]||'team B')}, grey = everyone else. Change the teams and these bars regroup.</p>`;
+    <span class="psm-v"><b class="c-team-a">${b.inc.toFixed(0)}</b> · <b class="c-team-b">${b.opp.toFixed(0)}</b></span></div>`;}).join('')+pollTrend()+`<p class="hint mt8">Shares of decided respondents, as the model uses them (a name a poll does not list shares its "other" figure). Each row shows its weight in the current average; polls with unverified methods ("unverified") count only in the all-published view. Orange = ${mapEsc(S.cfg.teams[0])}, blue = ${mapEsc(S.cfg.teams[1]||'team B')}, grey = everyone else. Change the teams and these bars regroup.</p>`;
   const pt=$('#pollsTbl');
-  if(pt)pt.innerHTML=`<thead><tr><th>Released</th><th>Pollster</th><th>${mapEsc(S.cfg.teams[0])}</th><th>${mapEsc(S.cfg.teams[1]||'Team B')}</th><th>Others</th><th>Top names</th></tr></thead><tbody>${POLLS.map(p=>{const b=pollTeams(p);const top=Object.entries(p.r).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([n,v])=>`${mapEsc(n.split(' ').pop())} ${v}`).join(' · ');
-    return `<tr><td>${p.date}</td><td><a href="${p.url}" target="_blank" rel="noopener">${mapEsc(p.pollster)}</a>${p.eligible?'':' <span class="b b-m" title="Methodology not disclosed or not yet verified">held out</span>'}</td><td class="c-team-a">${b.inc.toFixed(1)}%</td><td class="c-team-b">${b.opp.toFixed(1)}%</td><td class="c-others">${b.tf.toFixed(1)}%</td><td class="u-wrap">${top}</td></tr>`;}).join('')}</tbody>`;
+  if(pt)pt.innerHTML=`<thead><tr><th>Released</th><th>Pollster</th><th>${mapEsc(S.cfg.teams[0])}</th><th>${mapEsc(S.cfg.teams[1]||'Team B')}</th><th>Others</th><th>Weight now</th><th>Top names</th></tr></thead><tbody>${POLLS.map(p=>{const b=pollTeams(p),w=pollActiveWeight(p,inAll);const top=Object.entries(p.r).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([n,v])=>`${mapEsc(n.split(' ').pop())} ${v}`).join(' · ');
+    return `<tr><td>${p.date}</td><td><a href="${p.url}" target="_blank" rel="noopener">${mapEsc(p.pollster)}</a>${p.eligible?'':' <span class="b b-m" title="Methodology not disclosed or not yet verified: counted in the all-published view only">method unverified</span>'}</td><td class="c-team-a">${b.inc.toFixed(1)}%</td><td class="c-team-b">${b.opp.toFixed(1)}%</td><td class="c-others">${b.tf.toFixed(1)}%</td><td class="r u-mono12">${w>0?pct(w,1):'—'}</td><td class="u-wrap">${top}</td></tr>`;}).join('')}</tbody>`;
   rBacktest();
   const cf=$('#ctxFacts');
   // the date is the source link; the source's domain sits under the fact
@@ -1734,7 +1760,7 @@ function csvRows(kind,r=S.res){
   }
   if(kind!=='results2022'&&rows.length){
     rows[0].push('PollWindow','PollSources','RegisterScenario','HypotheticalEvents');
-    for(const row of rows.slice(1))row.push(S.pollWindow,S.pollMode,S.registerMode,S.live?'on':'off');
+    for(const row of rows.slice(1))row.push(pollWindowUsed()===S.pollWindow?S.pollWindow:S.pollWindow+' (fell back to all)',S.pollMode,S.registerMode,S.live?'on':'off');
   }
   return rows;
 }
@@ -1757,12 +1783,14 @@ function rHeadline(r,mc_,i25){
   const el=document.getElementById("verdict");if(!el)return;
   const n=r.nat,outcome=mostLikelyOutcome(mc_);let tone,title;
   // dot tone: the winning team's hue, or amber for a run-off (CSS maps data-tone)
-  if(outcome.type==='runoff'){const pr=r2pair(n);tone="runoff";title=`Run-off most common: ${blocName(pr.a)} vs ${blocName(pr.b)}`;}
+  let p=outcome.p,pNote='';
+  if(outcome.type==='runoff'){const pr=r2pair(n);tone="runoff";title=`Run-off most common: ${blocName(pr.a)} vs ${blocName(pr.b)}`;
+    // the pairing's own share; a run-off of any pairing is shown beside it when larger
+    const pp=runoffPairShare(mc_,pr);if(pp<(mc_.ro||0)-0.005){p=pp;pNote=` · any run-off ${pct(mc_.ro,0)}`;}}
   else if(outcome.type==='outright'){tone=outcome.key;title=`${blocName(outcome.key)} wins in round one`;}
   else{tone='runoff';title='Line-up incomplete: outcome unresolved';}
-  const p=outcome.p;
   el.dataset.tone=tone;
-  el.innerHTML=`<span class="v-dot" aria-hidden="true"></span><span class="v-title">${mapEsc(title)}</span><span class="v-p" title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${pct(p,0)} if this line-up runs${S.mcPending?' · refining…':''}</span>`;
+  el.innerHTML=`<span class="v-dot" aria-hidden="true"></span><span class="v-title">${mapEsc(title)}</span><span class="v-p" title="Share of simulations with this line-up and these assumptions, not the chance that this line-up forms">${pct(p,0)} if this line-up runs${pNote}${S.mcPending?' · refining…':''}</span>`;
 }
 function setLive(on){
   const changed=S.live!==!!on;S.live=!!on;S.timer=30;
@@ -1886,7 +1914,7 @@ function openVwTab(tab){
   if(tab==='report'){renderExecutiveReport();}
 }
 function currentScenarioSettings(){
-  return {mode:S.mcMode,iterations:ITERS,seed:S.seed,viewMode:S.viewMode,theme:S.theme,pollMode:S.pollMode,pollWindow:S.pollWindow,registerMode:S.registerMode,pollBias:S.pollBias,protestVote:S.tf,incSwing:S.si,oppSwing:S.so,youthSurge:S.ys,youthPreferenceGap:S.yg,undecidedBreak:S.ub,undecidedOthers:S.uo,undecidedTurnout:S.ua,regionalTurnout:{...S.rt},followThrough:S.cfg.follow,offTicketFollow:S.cfg.offFollow,leak:{...S.cfg.leak},tickets:JSON.parse(JSON.stringify(S.cfg.tickets||[])),configuration:JSON.parse(JSON.stringify(S.cfg)),testEvents:S.live,activeEvents:JSON.parse(JSON.stringify(S.shocks)),teams:S.cfg.teams.map((t,i)=>`${t}: ${CAND.names.filter(n=>S.cfg.assign[n]===i).join(', ')||'nobody'}`).join(' · '),riftValley:S.reg.uda};
+  return {mode:S.mcMode,iterations:ITERS,seed:S.seed,viewMode:S.viewMode,theme:S.theme,pollMode:S.pollMode,pollWindow:S.pollWindow,pollWindowUsed:pollWindowUsed(),registerMode:S.registerMode,pollBias:S.pollBias,protestVote:S.tf,incSwing:S.si,oppSwing:S.so,youthSurge:S.ys,youthPreferenceGap:S.yg,undecidedBreak:S.ub,undecidedOthers:S.uo,undecidedTurnout:S.ua,regionalTurnout:{...S.rt},followThrough:S.cfg.follow,offTicketFollow:S.cfg.offFollow,leak:{...S.cfg.leak},tickets:JSON.parse(JSON.stringify(S.cfg.tickets||[])),configuration:JSON.parse(JSON.stringify(S.cfg)),testEvents:S.live,activeEvents:JSON.parse(JSON.stringify(S.shocks)),teams:S.cfg.teams.map((t,i)=>`${t}: ${CAND.names.filter(n=>S.cfg.assign[n]===i).join(', ')||'nobody'}`).join(' · '),riftValley:S.reg.uda};
 }
 function qaStatusClass(status){return status==='PASS'?'qa-pass':status==='FAIL'?'qa-fail':'qa-warn';}
 function technicalEngineQA(){
@@ -2024,7 +2052,7 @@ function renderExecutiveReport(){
   <header class="rd-head">
     <div><p class="rd-kicker">VoteWatch 2027 · Kenya presidential scenario</p>
       <h3 class="rd-title">${runoff?'Run-off most common':outcome.type==='outright'?`${mapEsc(nm(outcome.key))} wins in round one`:'Line-up incomplete: outcome unresolved'}</h3>
-      <p class="rd-lede">${runoff?`${mapEsc(nm(pr2.a))} and ${mapEsc(nm(pr2.b))} meet in round two in ${pct(mc_.ro,0)} of ${runs}.`:`In ${pct(outcome.p,0)} of ${runs}.`}</p></div>
+      <p class="rd-lede">${runoff?(()=>{const pp=runoffPairShare(mc_,pr2);return `${mapEsc(nm(pr2.a))} and ${mapEsc(nm(pr2.b))} meet in round two in ${pct(pp,0)} of ${runs}${pp<(mc_.ro||0)-0.005?`; a run-off of any pairing happens in ${pct(mc_.ro,0)}`:''}.`;})():`In ${pct(outcome.p,0)} of ${runs}.`}</p></div>
     <p class="rd-meta">${date}<br>A scenario, not a prediction</p>
   </header>
 
@@ -2071,7 +2099,7 @@ function renderExecutiveReport(){
         <div><dt>Routing weights</dt><dd>Home ${lk.home} · cross ${lk.cross} · someone else ${lk.else}; applied to candidate and regional priors. Someone else: ${mapEsc((ROUTES[S.cfg.route]||ROUTES[LEAK_DEFAULT.route]).l.toLowerCase())}</dd></div>
         <div><dt>Turnout by region</dt><dd>${rtTxt}</dd></div>
         <div><dt>Swings</dt><dd>${sw}</dd></div>
-        <div><dt>Polling inputs</dt><dd>${S.pollWindow==='all'?'Full history':'Last 3 calendar months'} · ${S.pollMode==='all'?'all published':'validated only'} · ${S.pollBias?'historical bias correction on':'bias correction off'}</dd></div>
+        <div><dt>Polling inputs</dt><dd>${mapEsc(pollWindowLabel())} · ${S.pollMode==='all'?'all published':'validated only'} · ${S.pollBias?'historical bias correction on':'bias correction off'}</dd></div>
         <div><dt>Undecided voters</dt><dd>National ${pct(UNDECIDED.national)} · A/B break ${S.ub}pp · others ${S.uo}pp · turnout ${S.ua}%</dd></div>
         <div><dt>Youth preference gap</dt><dd>${S.yg}pp</dd></div>
         <div><dt>Rift Valley context</dt><dd>${S.reg.uda?'Ruto holds the Rift Valley':'Reduced incumbent support'}</dd></div>

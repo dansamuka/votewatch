@@ -96,7 +96,7 @@ V.S.pollWindow = '3m'; V.S.pollMode = V.DEFAULTS.pollMode; V.applyModelBase();
 for(const window of ['3m','all'])for(const mode of ['validated','all']){
   V.S.pollWindow=window;V.S.pollMode=mode;V.applyModelBase();
   const label=window+'/'+mode;
-  near(V.UNDECIDED.national,V.pollUndecidedEstimate(mode==='all',window),1e-12,`${label}: undecided pool follows the selected poll universe`);
+  near(V.UNDECIDED.national,V.pollUndecidedEstimate(mode==='all',V.POLL_WINDOW_USED[mode==='all'?'all':'validated']),1e-12,`${label}: undecided pool follows the selected poll universe`);
   const totalRegister=sumBy(V.WARDS,w=>w.voters);
   near(sumBy(V.WARDS.map((w,i)=>[w,i]),([w,i])=>w.voters*V.WU[i])/totalRegister,V.UNDECIDED.national,0.0005,`${mode}: undecided ward shares conserve the national pool`);
   ok(V.WU.every(u=>u>=0&&u<=1),`${mode}: undecided ward shares remain probabilities`);
@@ -114,6 +114,34 @@ near(sumBy(V.WARDS.map((w, i) => [w, i]), ([w, i]) => w.voters * V.WU[i]) / regT
   near(mt / rest, V.UNDECIDED.regionRatio.MTK, 1e-9, 'Mt Kenya wards carry the same-poll ratio to the national undecided rate (26/18)');
   ok(V.WU.every(u => u > 0), 'every ward keeps a positive undecided share');
 }
+
+// ── polling window fallback: with no usable poll in the last three months, levels,
+// their uncertainty and the undecided rate all use the full history together
+{
+  const at = '2027-03-03T09:00:00Z', F = loadModel([], { now: at }), H = loadModel([], { now: at });
+  for (const mode of ['validated', 'all']) {
+    F.S.pollMode = mode; F.S.pollWindow = '3m'; F.applyModelBase();
+    H.S.pollMode = mode; H.S.pollWindow = 'all'; H.applyModelBase();
+    ok(F.pollWindowUsed(mode) === 'all', `${mode}: an empty three-month window falls back to the full history`);
+    near(F.UNDECIDED.national, H.UNDECIDED.national, 1e-12, `${mode}: the undecided rate falls back with the levels`);
+    F.CANDIDATES.forEach((c, k) => {
+      near(c.avg, H.CANDIDATES[k].avg, 1e-12, `${mode}: ${c.name} level falls back`);
+      near(c.me, H.CANDIDATES[k].me, 1e-12, `${mode}: ${c.name} uncertainty falls back with the level`);
+    });
+    ok(/no usable poll/.test(F.pollWindowLabel(mode)), `${mode}: the window label reports the fallback`);
+  }
+}
+// ── poll display uses the model's decided shares and the active weights
+for (const mode of ['validated', 'all']) {
+  V.S.pollMode = mode; V.applyModelBase();
+  near(sumBy(V.POLLS, p => V.pollActiveWeight(p, mode === 'all')), 1, 1e-9, `${mode}: poll weights in the current average sum to 1`);
+  V.POLLS.forEach(p => {
+    const t = V.pollTeams(p), d = V.pollDecidedShares(p) || {};
+    near(t.inc + t.opp + t.tf, 100, 1e-9, `poll bars add up to 100: ${p.pollster} ${p.date}`);
+    near(t.inc, sumBy(Object.keys(d).filter(n => V.S.cfg.assign[n] === 0), n => d[n]), 1e-9, `poll bars use decided shares: ${p.pollster} ${p.date}`);
+  });
+}
+V.S.pollMode = V.DEFAULTS.pollMode; V.applyModelBase();
 
 // ── central default
 ok(V.DEFAULTS.pollMode === 'all' && V.DEFAULTS.registerMode === 'current' && Object.values(V.DEFAULTS.rt).every(x => x === 0),
@@ -136,6 +164,13 @@ for (const [k, d, side, wk] of [['si', 6, 'i', 'inc'], ['si', -6, 'i', 'inc'], [
     near(x.nat[side] - r.nat[side], exp / vv, 1e-9, `${lab}: the national change is the vote-weighted ward change`);
   }
   if (d > 0) near((x.nat[side] - r.nat[side]) * 100, d, 0.05, `${lab} moves its side nationally by its label`);
+}
+{
+  const cfg = JSON.parse(JSON.stringify(V.S.cfg));
+  V.CANDIDATES.forEach(c => cfg.assign[c.name] = 0); cfg.follow = 100; cfg.offFollow = 100;
+  const all = V.sim({ cfg, si: -6, so: 6 }, false, false, false);
+  near(all.nat.unallocated, 0, 1e-12, 'a swing against a side holding every vote creates no protest vote');
+  near(all.nat.i, 1, 1e-12, 'a side holding every vote in every ward keeps it');
 }
 {
   const off = V.sim({ reg: { uda: false } }, false, false, true), kal = ['Nandi', 'Kericho', 'Bomet', 'Baringo', 'Elgeyo/Marakwet', 'Uasin Gishu', 'West Pokot'];
