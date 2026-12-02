@@ -12,8 +12,10 @@ function check(x,message){assertions++;if(!x)throw new Error(message);}
 function near(a,b,t,message){check(Number.isFinite(a)&&Math.abs(a-b)<=t,`${message}: ${a} vs ${b}`);}
 function test(name,fn){try{fn();results.push({name,status:'pass'});}catch(e){failures.push({name,error:String(e.message||e)});results.push({name,status:'fail'});}}
 function reset(){Object.assign(V.S,copy(initial));V.applyModelBase();}
-function physical(r){
+function physical(r,tf=V.S.tf){
   const n=r.nat;
+  // the protest-vote slider is the only share outside the named contestants
+  if(tf===0)near(n.unallocated,0,1e-12,'no vote outside named contestants without the protest slider');
   check([n.i,n.o,n.t,n.unallocated,n.v].every(Number.isFinite),'finite national values');
   near(n.i+n.o+n.t,1,1e-9,'national shares conserve votes');
   near(n.others.reduce((s,o)=>s+o.share,0)+n.unallocated,n.t,1e-9,'named and unallocated others reconcile');
@@ -21,8 +23,8 @@ function physical(r){
   for(const c of r.ctyRes){
     check([c.i,c.o,c.t,c.unallocated,c.to].every(x=>Number.isFinite(x)&&x>=-1e-10&&x<=1+1e-10),c.name+': bounded shares');
     near(c.i+c.o+c.t,1,1e-9,c.name+': shares sum to one');
-    near(c.to,c.tv/c.pop,1e-12,c.name+': turnout is vote-weighted');
-    near(c.oc.reduce((s,v)=>s+v,0)+c.unallocated*c.tv,c.tfv,1e-5,c.name+': unallocated pool reconciles');
+    near(c.to,(c.cv??c.tv)/c.pop,1e-12,c.name+': turnout is ballots cast over the register');
+    near(c.oc.reduce((s,v)=>s+v,0)+c.unallocated*c.tv,c.tfv,1e-5,c.name+': named others and protest vote reconcile');
     check(c.tv<=c.pop+1e-5&&c.tv>=0,c.name+': votes do not exceed register');
   }
   if(r.wardRes.length){
@@ -33,7 +35,7 @@ function physical(r){
   const order=[['inc',n.i],...(n.B?.members.length?[['opp',n.o]]:[]),...n.others.map(o=>[o.key,o.share])].sort((a,b)=>b[1]-a[1]);
   const pair=V.r2pair(n);
   check(pair.a===order[0][0]&&pair.b===(order[1]?.[0]||null),'top two are actual named contestants');
-  check(pair.a!=='unallocated'&&pair.b!=='unallocated','unallocated preferences are not finalists');
+  check(pair.a!=='unallocated'&&pair.b!=='unallocated','the protest vote is not a finalist');
 }
 
 reset();
@@ -45,9 +47,10 @@ test('Screenshot regression: moving the last tiny outsider does not transfer the
   cfg.assign['Jimi Wanjigi']=1;
   const joined=V.sim({cfg},false,false,true);
   physical(solo);physical(joined);
+  // "someone else" goes to third parties up to each one's local base, so the outsider
+  // stays near his own level and moving him barely moves team A
   check(solo.nat.others.find(o=>o.name==='Jimi Wanjigi').share<0.01,'tiny outsider must not inherit all leakage');
-  check(Math.abs(joined.nat.i-solo.nat.i)<0.01,'small candidate change must not create an 11-point rival windfall');
-  check(solo.nat.unallocated>0&&joined.nat.unallocated>0,'unknown destinations remain unallocated in either line-up');
+  check(Math.abs(joined.nat.i-solo.nat.i)<0.005,'moving a tiny outsider changes team A by under half a point');
 });
 
 for(const window of ['3m','all'])for(const source of ['validated','all'])for(const register of ['base','current','target'])test(`Evidence/register combination ${window}/${source}/${register}`,()=>{
@@ -60,7 +63,8 @@ for(const window of ['3m','all'])for(const source of ['validated','all'])for(con
 
 reset();
 for(const [key,lo,hi,metric] of [['si',-12,12,'i'],['so',-12,12,'o'],['ub',-30,30,'i'],['uo',-20,20,'t'],['tf',0,20,'t'],['ua',-30,30,'v'],['ys',-5,18,'v']])test(`Slider direction and endpoints: ${key}`,()=>{
-  const a=V.sim({[key]:lo},false,false,true),b=V.sim({[key]:hi},false,false,true);physical(a);physical(b);
+  const a=V.sim({[key]:lo},false,false,true),b=V.sim({[key]:hi},false,false,true);
+  physical(a,key==='tf'?lo:V.S.tf);physical(b,key==='tf'?hi:V.S.tf);
   check(b.nat[metric]>a.nat[metric],key+': increasing control must increase the specified outcome');
 });
 test('Youth preference gap has no effect without a youth-turnout change',()=>{
@@ -88,13 +92,19 @@ test('Historical poll bias correction applies once',()=>{
 test('Off-ticket follow-through respects 0%, default and 100%',()=>{
   for(const prior of [0.3,0.55,0.86]){near(V.offTicketKeep(prior,0),0,0,'zero means none');near(V.offTicketKeep(prior,0.55),prior,1e-12,'default preserves regional prior');near(V.offTicketKeep(prior,1),1,0,'100 means everybody');}
   const cfg=copy(V.S.cfg);cfg.follow=100;cfg.offFollow=100;
-  near(V.sim({cfg},false,false,false).nat.unallocated,0,1e-10,'full follow-through has no coalition leakage');
+  const base=V.sim({cfg},false,false,false).nat;
+  for(const route of Object.keys(V.ROUTES)){cfg.route=route;const r=V.sim({cfg},false,false,false).nat;
+    near(r.i,base.i,1e-12,'full follow-through leaves nothing for the routing setting ('+route+')');near(r.v,base.v,1e-6,'votes unchanged ('+route+')');}
 });
 for(const channel of ['home','cross','else','none'])test('Leakage routing endpoint: '+channel,()=>{
   const cfg=copy(V.S.cfg);cfg.follow=50;cfg.offFollow=0;cfg.leak={home:0,cross:0,else:0};if(channel!=='none')cfg.leak[channel]=100;
-  const r=V.sim({cfg},false,false,true);physical(r);
-  if(channel==='home'||channel==='cross')near(r.nat.unallocated,0,1e-10,'no unallocated flow when another route is exclusively selected');
-  else check(r.nat.unallocated>0,'unspecified destination remains unallocated');
+  const out={};
+  for(const route of Object.keys(V.ROUTES)){cfg.route=route;const r=V.sim({cfg},false,false,true);physical(r);out[route]=r.nat;}
+  if(channel==='else'||channel==='none'){
+    // "someone else" voters reach a candidate or stay home: the more destinations a
+    // route allows, the more of them vote
+    check(out.all.v>out.third.v&&out.third.v>out.abstain.v,'votes cast rise with the destinations a route allows');
+  }else for(const route of ['abstain','all'])near(out[route].i,out.third.i,1e-12,'routing setting is inert when no one chooses someone else ('+route+')');
 });
 test('Running-mate follow-through is directional for its own team',()=>{
   const cfg=copy(V.S.cfg);cfg.follow=50;const lo=V.sim({cfg},false,false,false);cfg.follow=100;const hi=V.sim({cfg},false,false,false);
@@ -153,10 +163,12 @@ test('Research simulations are reproducible and chunk-independent',()=>{
   check(JSON.stringify(a)===JSON.stringify(core.result()),'chunked calculation gives exactly the same results');
   near(Object.values(a.r2Win).reduce((s,v)=>s+v,0)+a.r2Tie,a.ro?1:0,1e-12,'conditional run-off wins and ties conserve probability');
 });
-test('Scenario presets isolate unrelated sliders and switches',()=>{
+test('Scenario presets isolate unrelated sliders and switches but follow Evidence settings',()=>{
   const sc=V.activeScenarios().find(s=>s.id==='s2'),p=V.scenarioParams(sc),a=V.sim(p,false,false,false);
-  Object.assign(V.S,{si:12,so:-12,ys:18,yg:25,ub:30,uo:20,ua:-30,pollBias:true,reg:{uda:false}});
-  const b=V.sim(V.scenarioParams(sc),false,false,false);near(a.nat.i,b.nat.i,1e-12,'preset result does not inherit unrelated live settings');reset();
+  Object.assign(V.S,{si:12,so:-12,ys:18,yg:25,ub:30,uo:20,ua:-30,reg:{uda:false}});
+  const b=V.sim(V.scenarioParams(sc),false,false,false);near(a.nat.i,b.nat.i,1e-12,'preset result does not inherit unrelated live sliders');
+  V.S.pollBias=true;
+  const c=V.sim(V.scenarioParams(sc),false,false,false);check(c.nat.i>a.nat.i+0.01,'preset applies the Evidence poll-bias setting');reset();
 });
 test('Test events cannot affect the central scenario while switched off',()=>{
   const a=V.sim({},false,true,false);V.S.shocks=[{cl:'Mt Kenya',si:0.1,eff:1}];V.S.live=false;
@@ -165,24 +177,36 @@ test('Test events cannot affect the central scenario while switched off',()=>{
   V.setLive(false);check(V.S.shocks.length===0&&!V.S.live,'switching off clears active event effects');reset();
 });
 test('Zero undecided share cannot create infinite error parameters',()=>{
-  const value=V.UNDECIDED.national;V.UNDECIDED.national=0;V.setErrorScale(0.59);check(Number.isFinite(V.UB_SD),'zero pool gives finite shock scale');V.UNDECIDED.national=value;V.setErrorScale(0.59);
+  const value=V.UNDECIDED.national,k=V.ERR_SCALE;V.UNDECIDED.national=0;V.setErrorScale(k);check(Number.isFinite(V.UB_SD),'zero pool gives finite shock scale');V.UNDECIDED.national=value;V.setErrorScale(k);
 });
 test('CSV exports reconcile rows, registers and turnout',()=>{
   const r=V.sim({},false,false,true);V.S.wards=r.wardRes;
   for(const kind of ['county','ward','results2022']){const rows=V.csvRows(kind,r);check(rows.length>1,kind+': data exists');check(rows.every(row=>row.length===rows[0].length),kind+': consistent columns');}
   const rows=V.csvRows('county',r),head=rows[0];
   const votes=head.indexOf('ValidVotes'),reg=head.indexOf('RegisteredVoters');
-  near(rows.slice(1).reduce((s,row)=>s+row[reg],0),28500000,0,'CSV register equals target scenario');
+  near(rows.slice(1).reduce((s,row)=>s+row[reg],0),V.WARDS.reduce((s,w)=>s+w.voters,0),0,'CSV register equals the active register scenario');
   near(rows.slice(1).reduce((s,row)=>s+row[votes],0),r.nat.v,24,'rounding-bounded CSV vote total');
 });
-test('Multi-candidate county closeness uses the top-two gap, excluding the unallocated pool',()=>{
+test('Multi-candidate county closeness uses the top-two gap, excluding the protest vote',()=>{
   const c={i:0.44,o:0.43,t:0.13,tv:100,oc:[1],unallocated:0.12,ls:0.44,cluster:'Test',dq:'high'};
   near(V.countyNamedMargin(c),0.01,1e-12,'44 versus 43 is a one-point lead');
-  check(V.disRisk([c]).n===1,'close race is detected below 50%');
   const third={...c,i:0.2,o:0.19,oc:[45],t:0.61};
   near(V.countyNamedMargin(third),0.25,1e-12,'actual third contestant leads by 25 points');
-  check(V.disRisk([third]).n===0,'unallocated preferences do not create a close named contest');
-  near(V.disRisk([third]).minM,0.25,1e-12,'closest margin remains the actual gap even outside the close band');
+});
+test('Dispute sensitivity scores the Article 138 lines, not county leads',()=>{
+  const r=V.sim({},false,false,true),dr=V.disRisk(r.ctyRes,r.nat);
+  near(dr.parts.national+dr.parts.edge+dr.parts.runoff,dr.score,1e-9,'score is the sum of its three parts');
+  check(dr.score>=0&&dr.score<=100,'score is bounded');
+  check(dr.close.every(c=>V.countyNamedMargin(c)<=0.06)&&dr.n===dr.close.length,'close county races are listed for context');
+  const x=V.sim({si:(0.5-r.nat.i)*100},false,false,true),dx=V.disRisk(x.ctyRes,x.nat);
+  check(dx.leader==='inc'&&dx.parts.national>39,'a leader on 50% scores the full national part');
+  check(dx.edge.every(e=>Math.abs(e.share-0.25)<=0.02),'edge counties are within 2 points of 25%');
+});
+test('National error widens with the days left before election day',()=>{
+  V.setHorizon(1);const one=V.NAT_SWING_SD;V.setHorizon(2);const two=V.NAT_SWING_SD;V.setHorizon(null);
+  near(two,2*one,1e-15,'national error scales with the horizon factor');
+  near(V.HORIZON,Math.min(2,1+V.daysToElection()/200),1e-12,'horizon factor follows the days to 10 Aug 2027');
+  check(V.HORIZON>=1&&V.HORIZON<=2,'horizon factor stays between 1 and 2');
 });
 test('Report records every numerical setting needed to reproduce the scenario',()=>{
   const s=V.currentScenarioSettings();
@@ -197,7 +221,7 @@ for(let run=0;run<100;run++)test('Combined control stress case '+run,()=>{
   V.CANDIDATES.forEach(c=>cfg.assign[c.name]=c.name==='William Ruto'?0:Math.floor(rnd()*(cfg.teams.length+1))-1);
   cfg.follow=50+Math.floor(rnd()*51);cfg.offFollow=Math.floor(rnd()*101);cfg.leak={home:Math.floor(rnd()*101),cross:Math.floor(rnd()*101),else:Math.floor(rnd()*101)};
   const p={cfg,tf:rnd()*20,si:rnd()*24-12,so:rnd()*24-12,ys:rnd()*23-5,yg:rnd()*25,ub:rnd()*60-30,uo:rnd()*40-20,ua:rnd()*60-30,rt:Object.fromEntries(V.RT_REGIONS.map(r=>[r.k,rnd()*40-20])),reg:{uda:rnd()>0.5},pollBias:rnd()>0.5};
-  physical(V.sim(p,false,false,true));
+  physical(V.sim(p,false,false,true),p.tf);
 });
 
 const out={status:failures.length?'FAIL':'PASS',cases:results.length,assertions,failures,coverage:results.filter(r=>!r.name.startsWith('Combined control')).map(r=>r.name)};

@@ -29,6 +29,7 @@ export function loadModel(extraFiles = [], overrides = {}, opts = {}) {
     RT_REGIONS,RT_ZERO,DEFAULTS,RM_PICKS,ticketOf,offTicketKeep,setLive,activeScenarios,scenarioParams,csvRows,currentScenarioSettings,
     get CAND(){return CAND},get WT(){return WT},get ITERS(){return ITERS},
     get WU(){return WU},get NAT_SWING_SD(){return NAT_SWING_SD},get UB_SD(){return UB_SD},get ERR_SCALE(){return ERR_SCALE},get COUNTY_SD(){return COUNTY_SD},
+    get HORIZON(){return horizonFactor()},setHorizon:h=>{HORIZON_OVERRIDE=h;setErrorScale(ERR_SCALE);},daysToElection,pushShare,routeSummary,ROUTES,contestantToA,r2MeanShift,R2_LOGIT_SD,DEFECTOR_KEEP,defectorKeepShare,tipPts,rng,pollDecidedShares,pollWeight:_pollWeight,
     seedRng:s=>{RNG_SOURCE=mulberry32(seedHash(s));},drawRng:(seed,i)=>{RNG_SOURCE=drawStream(seed,i);},clearRng:()=>{RNG_SOURCE=null;},addShock,mcCore};`, context);
   return context.__V;
 }

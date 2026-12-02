@@ -1,11 +1,12 @@
 # VoteWatch 2027: method and audit
 
 The method notes below originated in v11.0 (4 October 2026). The
-[1 December control and computation audit](CONTROL_AUDIT_2026-12-01.md) records the
-latest corrections, coverage and limitations and takes precedence over older
-examples or archived results in this file.
+[1 December control and computation audit](CONTROL_AUDIT_2026-12-01.md) and the
+2 December engine review (end of this section) record the latest corrections,
+coverage and limitations and take precedence over older examples or archived
+results in this file.
 
-# Current method (amended 1 December 2026)
+# Current method (amended 2 December 2026)
 
 ## Data
 
@@ -13,21 +14,25 @@ examples or archived results in this file.
 |---|---|---|
 | Geography | IEBC 47 counties / 290 constituencies / 1,450 wards (Kenya Data Atlas registry) | verified |
 | 2022 register | IEBC Gazette Notice 7290, 22,102,532 by ward; 10 Mandera East/Lafey wards on a boundary hold share their constituency total exactly | verified |
-| Register scenarios | Current proxy 25,039,048 (2022 + IEBC's 2,936,516 new registrations to 20 Aug 2026, shared by the 2,345,476 April 2026 ECVR county figures); 2022 certified; IEBC 28.5m target. Wards scale with their 2022 register; largest-remainder rounding keeps every county exact | gross additions only: removals since 2022 are not netted out |
+| Register scenarios | Current proxy 25,039,048 (the default: 2022 + IEBC's 2,936,516 new registrations to 20 Aug 2026, shared by the 2,345,476 April 2026 ECVR county figures); 2022 certified; IEBC 28.5m target. Wards scale with their 2022 register; largest-remainder rounding keeps every county exact | gross additions only: removals since 2022 are not netted out |
 | 2022 presidential results | Public tally of IEBC Forms 34B for 290 constituencies. Totals checked against the atlas's official Form 34B reads: 224 match (75.4% of the register), 15 rescaled to the official total, 2 re-split from county Form 34C figures (Juja, Wajir West), 4 swapped back, 45 with no official total read (17.4%). Candidate splits checked by county against two independent compilations of IEBC's county results (ELOG; Wikipedia's Form 34C table where it adds up): all 47 counties agree (`scripts/check-2022.mjs`, `data/check2022.js`). National Ruto share 50.49%, as declared | totals: 245 constituencies official; splits: county level, all 290 |
-| 2022 turnout | Atlas official Form 34B turnout for 186 constituencies, the checked tally for the other 104 | — |
+| 2022 turnout | Each ward takes its constituency's own 2022 turnout: atlas official Form 34B turnout for 186 constituencies, the checked tally over the official register for the other 104. Replaced a regional placeholder (`turnoutBase`) that missed Garissa by 17 points and Nairobi, Mombasa and Kisumu by 7–10 | every county within 0.2 points of its 2022 turnout |
 | 2017 history | County results (ELOG compilation of IEBC county results, via the engine repo): Kenyatta share, Odinga share, turnout | compiled, not IEBC primary |
 | 2013 history | Removed: the shares on file contradicted the 2013 county winner in 9 counties | — |
-| Polls, 2026 | `POLLS` in `data/context.js`; default all-published view, separate validated-only eligibility; three-calendar-month window by default, full history available | Dec 1 Infotrak primary report pending review; excluded from validated-only |
+| Polls, 2026 | `POLLS` in `data/context.js`; default all-published view, separate validated-only eligibility; three-calendar-month window by default, full history available. Rows carry the upstream ledger's poll id (`uid`); fields corrected here against the publisher (`keep`) survive later syncs | Dec 1 Infotrak primary report pending review; excluded from validated-only |
 | Polls, 2013–2022 | Final validated polls vs results, `data/history.js` | sourced per poll |
-| Undecided | National estimate uses the selected polling source/window weights. Historical regional assumptions remain separately dated; non-Mt Kenya regions adjust to preserve the selected national average | regional assumptions are not new polling |
+| Undecided | National estimate uses the selected polling source/window weights. Mt Kenya wards carry 26/18 times the rate of the rest (the ratio in Infotrak's 13 Jul 2026 release); the base rate is set so the register-weighted national average is the selected estimate | one poll's regional ratio |
+| Regions and data quality | Each county's region follows `COUNTY_GROUP`; its data-quality tier follows the share of its 2022 register in the 45 constituencies with no official result read (high ≤15%, medium ≤35%, low above) | written by `scripts/build-wards.mjs` |
 
 ## Engine
 
-1. **Candidate levels.** Polls in the selected source view and period are weighted
-   by recency (180-day), sample size and pollster quality; one to three polls are
-   pulled toward a 0.5% prior (55% / 75% / 90% weight). Defaults: all published,
-   last three calendar months. Validated-only and full history remain comparisons.
+1. **Candidate levels.** Each poll becomes shares of its decided respondents
+   (listed names plus "other"); a modelled name the poll does not list shares its
+   "other" figure equally with the other unlisted names. Polls in the selected
+   source view and period are then weighted by recency (180-day), sample size and
+   pollster quality, with no prior or shrinkage, so levels add up to 100%.
+   Defaults: all published, last three calendar months. Validated-only and full
+   history remain comparisons.
 2. **Geography.** Iterative proportional fitting spreads each candidate's level
    across 1,450 wards: county-group strength from 2026 regional polls (`g`,
    hand-calibrated) × the constituency's 2022 result, softened by a square root ×
@@ -35,35 +40,57 @@ examples or archived results in this file.
 3. **Teams and tickets.** Presidential candidates keep all their supporters;
    running mates keep the follow-through slider (65%); others follow
    candidate-by-region priors (`TRANSFER_PRIORS`). Those who leave stay home,
-   cross (more where the other side is locally strong) or retain unallocated
-   preferences. The off-ticket slider preserves priors at its default and respects
-   0%/100% endpoints. Routing weights normalize after local-strength adjustment;
-   no named candidate inherits the unexplained pool.
+   cross (more where the other side is locally strong) or vote for someone else.
+   "Someone else" goes where `cfg.route` sends it: third parties outside the
+   voter's own team and its rival, by local strength, each taking at most its own
+   local base, the rest staying home (default); everyone home; or every other
+   contestant including the rival. The uncertainty note prints team A's round-one
+   range across the three and who, if anyone, wins outright under each. A defector to team A brings 60% (`DEFECTOR_KEEP`) of
+   the supporters who would follow them from off the ticket, whatever their role.
+   The off-ticket slider preserves priors at its default and respects 0%/100%
+   endpoints. Every control labelled in points is a zero-sum transfer
+   (`pushShare`): it moves its side by exactly the label, taking from everyone
+   else in proportion to share. Youth and undecided flows to "other candidates"
+   go to the named contestants outside teams A and B.
 4. **Undecided voters.** Polls are shares of decided voters, so by default the
    undecided split in proportion. Separate sensitivities test the A/B break,
    movement to other contestants and turnout of the undecided cohort. The A/B
    break also varies in simulations, with more effect where more voters are
    undecided. The other-candidate and turnout sensitivities default to zero
    because no published poll measures those transitions directly.
-5. **Poll bias.** Optional correction: +4.1 two-way points to team A, the average
-   miss of the final validated polls in 2013, 2017 and 2022. Off in the central case.
+5. **Poll bias.** Optional correction: +4.2 two-way points to team A, the average
+   miss of the final validated polls in 2013, 2017 (54.27% declared) and 2022. Off
+   in the central case. Presets follow this and the other Evidence settings.
 6. **Youth.** Young voters back team A 10 points less (Infotrak, Jun 2026); this
    only moves the vote when youth turnout changes.
 7. **Simulations.** 5,000 seeded runs. Per run: a national swing, the undecided
    break, a poll error per team, regional and ward noise, and how many cross over.
-   The national error is calibrated (`ERR_SCALE`, `scripts/calibrate-error.mjs`) so
-   team A's two-way share varies by 4.1 points, the RMS miss of 2013–2022.
-   Failed draws are counted and excluded; the data-quality panel reports them.
+   The national error is calibrated (`ERR_SCALE` 0.708, `scripts/calibrate-error.mjs`)
+   at the final-week horizon so team A's two-way share varies by 4.2 points, the
+   RMS miss of 2013–2022, in both poll views; the app then multiplies the national
+   and undecided errors by 1 + days/200 (at most 2) for the time left before
+   10 Aug 2027. Failed draws are counted and excluded; the data-quality panel
+   reports them.
 8. **Article 138.** Each named contestant needs over 50% and 25% in 24 counties
    to win outright; otherwise the top two named contestants meet, if available.
-   Unallocated preferences cannot win or qualify and split evenly in the neutral
-   run-off sensitivity. Exact run-off ties remain unresolved. Run-off transfers follow candidate-by-region priors
-   (`RUNOFF_INC_PRIORS`) with a shock per eliminated contestant. Deterministic
+   The protest vote cannot win or qualify and splits evenly in a run-off. Exact
+   run-off ties remain unresolved. Run-off transfers follow candidate-by-region
+   priors (`RUNOFF_INC_PRIORS`), weighted by each member's support in the county,
+   with one shock per eliminated contestant shared across counties, drawn on the
+   logit scale (SD 1.0, about 0.15 at a 20% prior) with a shift that keeps each
+   county's average at its prior. Deterministic
    views keep round-two turnout neutral; Monte Carlo adds zero-mean finalist and
    transfer-voter remobilisation uncertainty because Kenya has no observed
    presidential run-off under the current constitution.
 9. **Uncertainty shown.** The 80% simulation range for the line-up, county ranges
-   and 25% odds, and the spread across the preset line-ups (structural).
+   and 25% odds, the spread across the preset line-ups (structural) and across the
+   "someone else" routes. Preset cards use 200 seeded runs and say so (about ±3.5
+   points of sampling noise).
+11. **Dispute sensitivity.** A heuristic score from the Article 138 lines, not a
+    probability: up to 40 points for the leader within 5 points of 50%, up to 30
+    for counties within 2 points of 25% for a contestant within 5 points of 50%
+    and within 3 counties of 24, and up to 30 for a run-off within 5 points of
+    50/50. Close county races are listed for context only.
 10. **Events.** News events are listed in Signals with no vote effect. The "Test
     events" sandbox applies made-up effects for sensitivity testing only.
     Switching it off clears active effects and restores the central calculation.
@@ -71,11 +98,15 @@ examples or archived results in this file.
 ## Validation
 
 `scripts/validate-model.mjs` (run by CI before every deploy) reports two kinds of check:
-**integrity** (187: totals, sources, conservation, exact allocation, calibration to the
-poll-error record, failure-free and reproducible simulations, back-test consistency, the
-county-level check of candidate splits, the county error calibrated by the back-test) and
+**integrity** (557: totals, sources, conservation, exact allocation, exact point controls,
+poll aggregation, turnout and data-tier rules, calibration to the poll-error record in both
+poll views, run-off transfer means, failure-free and reproducible simulations, back-test
+consistency, the county-level check of candidate splits, the county error calibrated by the
+back-test) and
 **sanity bounds** (6 judgement bounds, such as Kisii's third force at 45–65%; passing them
-is not validation, and Gusii was tuned to respect one).
+is not validation, and Gusii was tuned to respect one). The Kisumu/Migori bound on team A
+moved from 48% to 60% on 2 December: it had held only because one 7% poll of Babu Owino was
+shrunk to 4.1% nationally; as a decided share across the window he is at 0.4%.
 
 ## 2022 back-test
 
@@ -102,10 +133,48 @@ Findings:
   West Pokot; Central Rift joins Nakuru with the Kalenjin counties), so winner
   and 25%-test calls do not improve. The 2027 model's eleven groups are finer.
 - With the earlier noise, county 80% ranges held in about half of counties. The
-  model now adds county-level error of 9.9 two-way points (`COUNTY_SD`, read from
+  model now adds county-level error of 10.2 two-way points (`COUNTY_SD`, read from
   the back-test file), the smallest value at which 80% of counties fall inside
-  their range. The national error was refitted (`ERR_SCALE` 0.59) so the total
-  stays at the 4.1-point record.
+  their range. The national error was refitted (`ERR_SCALE` 0.708, at the
+  final-week horizon) so the total stays at the 4.2-point record.
+- Two limits: the back-test runs a two-candidate version of the method, not the
+  full engine, and the county error is fitted on the same 47 counties it is
+  scored on, so the 81% coverage is in-sample.
+
+## Engine review: 2 December 2026
+
+Fixes from the engine and calculation review of commit 5f08a0d. Figures use the new
+defaults (all published polls, last three months, current register, 2022 turnout in
+every region) and 5,000 seeded runs.
+
+| Item | Before | After |
+|---|---|---|
+| "Someone else" voters | 9.6% bloc for no candidate inside the 50% and 25% tests | third parties up to their local base, rest home; selector for the alternatives |
+| Swing to team A +6 | moved A by 3.2 points | moves A by 6.0 (exact in every ward away from 0%/100%) |
+| Rift Valley switch (−3) | moved Kalenjin counties by 0.4 | moves them by 3.0 |
+| National error, 251 days out | final-week size | ×2.0 (4.18 points per side) |
+| Unpolled names | 0.5–0.8% each from a prior | a share of the polls' "other" figure (0.1%) |
+| Defector running mate | same team A share as an ordinary running mate | brings 60% of the off-ticket followers |
+| Youth +10 / undecided to others | moved only the unallocated bloc for "others" | reach every named contestant |
+| Presets with poll bias on | ignored the switch | follow it |
+| Run-off transfer shocks | clamped, a 5% prior averaged about 10% | mean-preserving logit shocks; members weighted by local support |
+| Dispute score | close county leads (no legal weight) | distance from 50%, the 25% edge and a close run-off |
+| Ward turnout | regional placeholder, Garissa +17 points | each constituency's 2022 turnout |
+| 2017 result | 54.17 / 44.94 | 54.27 / 44.74 as declared |
+| By-election panel | three unverifiable 2023–24 rows | the 27 Nov 2025 Mbeere North and Malava results |
+| Headline | A 42.9%, B 37.7%; A outright 0.9%, run-off 99.2% | A 45.0%, B 39.5%; A outright 19.6%, B 5.1%, run-off 75.3%; A wins overall 41.4% |
+| A outright across routes | (one treatment only) | third parties 16.6%, all home 39.1%, anyone 51.1% |
+
+The route choice is now the largest single assumption in the model: team A's overall
+win share runs from 38% to 67% across the three settings. It is unmeasured, so the
+uncertainty note under the headline shows the range.
+
+Data corrections made on the way: the Infotrak poll released 13 Jul 2026 (fieldwork
+22–26 June, n=3,000) had Kalonzo Musyoka at 4% instead of 13% and omitted Babu Owino
+(3%), David Maraga (2%) and Martha Karua (1%); the upstream ledger still carries the
+error, so the corrected fields are kept locally (`keep`). The tally's register was wrong
+for Baringo North and had not moved with the swapped Kajiado East/West and Maara rows;
+the official 2022 register is used throughout.
 
 ## Open
 

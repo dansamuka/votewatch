@@ -39,13 +39,10 @@ jobs:
           node-version: 22
       - name: Validate model and data (blocks deploy on failure)
         run: node scripts/validate-model.mjs
-<<<<<<< HEAD
       - name: Golden-master regression check (blocks deploy on failure)
         run: node scripts/golden-master.mjs
-=======
       - name: Audit controls and computation regressions
         run: node scripts/audit-controls.mjs
->>>>>>> 5f08a0d30a51b1f8f4a1fd55fdb05174d5ce996f
       - name: Build (bundle + minify CSS/JS into _site)
         run: node scripts/build.mjs
       - name: Upload artifact

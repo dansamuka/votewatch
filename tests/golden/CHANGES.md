@@ -78,3 +78,12 @@ On this branch, `firstRoundWinner()` now delegates to the integer Article 138 te
 deterministic views and simulations share one rule. Out-of-county votes enter that test
 only with an explicit split: a proportional split changes no share, and rounding it
 could break an exact tie in favour of whichever contestant is listed first.
+
+## Fifth main merge: engine review fixes, PR #3 (2 Dec 2026)
+
+`main` (8bea5a0) fixed engine and data defects from its 2 Dec review (ward turnout and
+data tiers rebuilt from 2022 data, corrected poll records and the 2017 result, decided-
+share aggregation, a new preset) and changed the structure of `data/context.js`
+(`pollDecidedShares`), so the fixture moves forward to `main`'s copy at 8bea5a0 and the
+snapshot is regenerated: now 29 deterministic cases. County turnout is ballots cast over
+the register, since `tv` is valid votes on this branch.

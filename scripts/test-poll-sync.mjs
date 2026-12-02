@@ -1,4 +1,5 @@
-// Exercise review updates, response categories, future exclusion and idempotency.
+// Exercise review updates, response categories, future exclusion, idempotency,
+// matching by upstream poll id and locally kept corrections.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,5 +24,18 @@ try{
   assert.equal(rows.length,1);assert.equal(rows[0].eligible,true);assert.equal(rows[0].didNotSay,1);assert.equal(rows[0].undecided,7);
   assert.equal(rows[0].url,'https://example.org/reviewed');
   run();assert.equal(fs.readFileSync(path.join(tmp,'data/context.js'),'utf8'),first);
+  assert.equal(rows[0].uid,'reviewed');
+  // a date corrected upstream updates the same record instead of adding a duplicate
+  const write=list=>{fs.writeFileSync(path.join(tmp,'data/foundation/polls_normalized.json'),JSON.stringify(list));
+    fs.writeFileSync(path.join(tmp,'data/foundation/poll_results_long.json'),JSON.stringify(list.flatMap(p=>Object.entries(p.r).map(([candidate,value])=>({poll_id:p.poll_id,candidate,value,metric:'percentage'})))));};
+  polls[0]={...polls[0],date:'2026-11-26'};write(polls);run();
+  let now=new Function(fs.readFileSync(path.join(tmp,'data/context.js'),'utf8')+';return POLLS;')();
+  assert.equal(now.length,1);assert.equal(now[0].date,'2026-11-26');
+  // fields corrected locally and listed in keep survive later syncs
+  const ctx=fs.readFileSync(path.join(tmp,'data/context.js'),'utf8').replace('"date":"2026-11-26"','"date":"2026-11-25","keep":["date","r"]').replace('"Edwin Sifuna":19.6','"Edwin Sifuna":21');
+  fs.writeFileSync(path.join(tmp,'data/context.js'),ctx);
+  polls[0]={...polls[0],sample_size:1300};write(polls);run();
+  now=new Function(fs.readFileSync(path.join(tmp,'data/context.js'),'utf8')+';return POLLS;')();
+  assert.equal(now.length,1);assert.equal(now[0].date,'2026-11-25');assert.equal(now[0].r['Edwin Sifuna'],21);assert.equal(now[0].n,1300);
   console.log('Poll sync regression checks: PASS');
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}

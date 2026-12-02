@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="description" content="VOTEWATCH 2027: scenario intelligence for Kenya&#39;s 2027 election, with county-level run-off, tipping-point and margin-exposure analysis.">
+<meta name="description" content="VOTEWATCH 2027: scenario intelligence for Kenya&#39;s 2027 election, with county-level run-off, tipping-point and dispute-risk analysis.">
 <meta name="color-scheme" content="dark light">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoteWatch 2027</title>
@@ -56,7 +56,7 @@
   <button class="tbtn" data-t="mat" role="tab" id="tab-mat" aria-controls="t-mat" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg>Scenarios</button>
   <button class="tbtn" data-t="con" role="tab" id="tab-con" aria-controls="t-con" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6 3H2zM3.5 6v6M8 6v6M12.5 6v6M2 14h12"/></svg>Article 138</button>
   <button class="tbtn" data-t="map" role="tab" id="tab-map" aria-controls="t-map" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 3.5l4-1.5 5 2 4-1.5v9l-4 1.5-5-2-4 1.5zM5.5 2v9.5M10.5 4v9.5"/></svg>Map</button>
-  <button class="tbtn" data-t="dis" role="tab" id="tab-dis" aria-controls="t-dis" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6.5 11.5h-13zM8 6.5v3.2M8 11.5v.1"/></svg>Margin exposure</button>
+  <button class="tbtn" data-t="dis" role="tab" id="tab-dis" aria-controls="t-dis" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6.5 11.5h-13zM8 6.5v3.2M8 11.5v.1"/></svg>Dispute risk</button>
   <button class="tbtn" data-t="int" role="tab" id="tab-int" aria-controls="t-int" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>Signals</button>
   <button class="tbtn" data-t="report" role="tab" id="tab-report" aria-controls="t-report" aria-selected="false" tabindex="-1"><svg class="ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3M5.5 8h5M5.5 11h5"/></svg>Report</button>
 </div></nav>
@@ -71,12 +71,6 @@
       <div class="tm-chips" id="teamChips"></div>
       <p class="side-h tm-sub">Who joins which team</p>
       <div class="tm-grid" id="teamGrid" role="group" aria-label="Assign each candidate to a team"></div>
-<<<<<<< HEAD
-      <p class="hint">Team A is the incumbent's team, and the incumbent stays on it: the model's assumptions about where voters go are written relative to the incumbent's side. The letters are positions, not a ranking or an endorsement.</p>
-      <p class="hint">Weighted average of validated polls (recency, sample, pollster). <sup>*</sup> one poll, pulled toward a small prior. <sup>†</sup> no validated poll yet. Hover a figure for the detail.</p>
-=======
-      <p class="hint">Weighted average within the selected polling period and source view. <sup>*</sup> one poll, pulled toward a small prior. <sup>†</sup> no poll in this view; the scenario uses a small prior. Hover a figure for the detail.</p>
->>>>>>> 5f08a0d30a51b1f8f4a1fd55fdb05174d5ce996f
       <p class="side-h tm-sub">Tickets</p>
       <div class="tk" id="ticketBox"></div>
       <div class="sl">
@@ -105,7 +99,15 @@
       <div class="sl">
         <label class="sl-top" for="sl-le"><span>Vote for someone else</span><output id="lv-le">30%</output></label>
         <input type="range" id="sl-le" list="vwLe" title="Double-click to reset" min="0" max="100" step="1" value="30">
-        <p class="hint">Preferences without a named recipient stay unallocated. They are not automatically transferred to a solo candidate or the rival team.</p>
+      </div>
+      <div class="sl">
+        <label class="sl-top" for="routeSelect"><span>Who "someone else" is</span></label>
+        <select class="gov-select w100" id="routeSelect">
+          <option value="third" selected>Third parties, then stay home</option>
+          <option value="abstain">Stay home</option>
+          <option value="all">Anyone, by local support</option>
+        </select>
+        <p class="hint">Every valid vote goes to a named candidate, so these voters vote for another contestant or stay home. Default: contestants outside their team and its main rival, by local support, each taking at most its own local base; the rest stay home. This choice moves outright-win chances a lot: the uncertainty note under "What this means" shows team A's range across all three.</p>
       </div>
         </div>
       </details>
@@ -115,11 +117,11 @@
       <div class="sl">
         <label class="sl-top" for="registerModeSelect"><span>Voter register</span></label>
         <select class="gov-select w100" id="registerModeSelect">
-          <option value="current">Gross-additions proxy · 25.04m (Aug 2026)</option>
-          <option value="target" selected>IEBC 2027 planning target · 28.5m (not a register)</option>
+          <option value="current" selected>Gross-additions proxy · 25.04m (Aug 2026)</option>
+          <option value="target">IEBC 2027 planning target · 28.5m (not a register)</option>
           <option value="base">2022 certified register · 22.10m</option>
         </select>
-        <p class="hint">Default: IEBC's 28.5m voter target for 2027, used as a projected scenario. It is a planning target, not a gazetted register. The gross-additions proxy (2022 register plus 2.94m gross new registrations by 20 Aug 2026; removals since 2022 not netted out, so it overstates the register) and the 2022 certified register remain available.</p>
+        <p class="hint">Default: the current proxy, the 2022 register plus IEBC's 2.94m new registrations to 20 Aug 2026 (removals not netted out). IEBC's 28.5m 2027 target is a planning scenario, not a register; it raises every vote count by about 14% and leaves shares almost unchanged.</p>
       </div>
       <div class="sl">
         <label class="sl-top" for="pollModeSelect"><span>Polls</span></label>
@@ -141,15 +143,15 @@
         <label class="sl-top" for="pollBiasSelect"><span>Past poll bias</span></label>
         <select class="gov-select w100" id="pollBiasSelect">
           <option value="off" selected>Not corrected (central case)</option>
-          <option value="on">Corrected: +4.1 pts to team A's two-way share</option>
+          <option value="on">Corrected: +4.2 pts to team A's two-way share</option>
         </select>
-        <p class="hint">Final polls underestimated the Kenyatta/Ruto side in 2013 (+3.9), 2017 (+3.8) and 2022 (+4.6 two-way points). Correcting uses the average; three elections is a small record.</p>
+        <p class="hint">Final polls underestimated the Kenyatta/Ruto side in 2013 (+3.9), 2017 (+4.0) and 2022 (+4.6 two-way points). Correcting uses the average; three elections is a small record.</p>
       </div>
     </section>
     <section class="side-sec" aria-labelledby="secAss">
       <h3 class="side-h" id="secAss">Adjust</h3>
       <div class="sl">
-        <p class="hint">Swing inputs adjust ward support before normalisation; national changes need not match the input one-for-one.</p>
+        <p class="hint">A swing moves that team by exactly the set number of points in every ward, taken from the other contestants in proportion to their support.</p>
         <label class="sl-top" for="sl-si"><span>Swing to team A</span><output id="lv-si">±0pp</output></label>
         <input type="range" id="sl-si" list="vwZero" title="Double-click to reset" min="-12" max="12" step="0.5" value="0">
       </div>
@@ -169,7 +171,7 @@
       <div class="sl">
         <label class="sl-top" for="sl-ub"><span>Undecided A/B break</span><output id="lv-ub">±0pp</output></label>
         <input type="range" id="sl-ub" list="vwZero" title="Double-click to reset" min="-30" max="30" step="1" value="0">
-        <p class="hint">How much of the undecided pool (20% nationally, 26% in Mt Kenya) moves between the two main sides beyond the proportional baseline. +10 moves a tenth of that pool from team B to team A.</p>
+        <p class="hint">How much of the undecided pool (the undecided share in the selected polls; about 1.4 times that rate in Mt Kenya) moves between the two main sides beyond the proportional baseline. +10 moves a tenth of that pool from team B to team A.</p>
       </div>
       <div class="sl">
         <label class="sl-top" for="sl-uo"><span>Undecided to other candidates</span><output id="lv-uo">±0pp</output></label>
@@ -184,10 +186,11 @@
       <div class="sl">
         <label class="sl-top" for="sl-tf"><span>Protest vote</span><output id="lv-tf">0pp</output></label>
         <input type="range" id="sl-tf" list="vwZero" title="Double-click to reset" min="0" max="20" step="0.5" value="0">
+        <p class="hint">Valid votes for candidates outside the model, taken from every contestant in proportion to support. They cannot reach the run-off.</p>
       </div>
       <details class="side-adv" open>
         <summary>Turnout by region</summary>
-        <p class="hint">Each region's turnout goes up or down by this share: −12% means 12% fewer of its voters turn out.</p>
+        <p class="hint">Each region's turnout goes up or down by this share of its 2022 turnout: −12% means 12% fewer of its voters turn out. Default: no change. The "Three-way split, uneven turnout" preset holds one unsourced set of regional changes.</p>
         <div class="side-sec" id="rtGrid"></div>
       </details>
       <div class="reg-row">
@@ -308,7 +311,7 @@
 <!-- ═══ TAB: SCENARIOS ═══ -->
 <div class="tpane" id="t-mat" role="tabpanel" aria-labelledby="tab-mat">
   <h2 class="sr-only">Scenarios</h2>
-  <p class="pane-intro"><strong>Four ready-made line-ups.</strong> Press <em>Use this line-up</em> to load one.</p>
+  <p class="pane-intro"><strong>Ready-made line-ups.</strong> Press <em>Use this line-up</em> to load one.</p>
   <div class="sqg mb12" id="sqMat"></div>
   <div class="pan">
     <div class="pan-hdr"><h3 class="pan-t">Compare scenarios</h3></div>
@@ -374,10 +377,10 @@
   </div>
 </div>
 
-<!-- ═══ TAB: MARGIN EXPOSURE ═══ -->
+<!-- ═══ TAB: DISPUTE ═══ -->
 <div class="tpane" id="t-dis" role="tabpanel" aria-labelledby="tab-dis">
-  <h2 class="sr-only">Margin exposure</h2>
-  <p class="pane-intro"><strong>How close is it, and where?</strong> County margins between the two main sides and where close results cluster. A close margin is not evidence of irregularities and does not predict a court petition.</p>
+  <h2 class="sr-only">Dispute risk</h2>
+  <p class="pane-intro"><strong>Could the result end up in court?</strong> Based on how close the race sits to the Article 138 lines: 50% plus one vote, 25% in 24 counties, and a close run-off.</p>
   <div class="g3 mb12" id="disKpis"></div>
   <div class="g2 mb12">
     <div class="pan">
@@ -387,12 +390,12 @@
       <div id="disNarr" class="note analyst-only"></div>
     </div>
     <div class="pan">
-      <div class="pan-hdr"><h3 class="pan-t">Close counties by region</h3></div>
+      <div class="pan-hdr"><h3 class="pan-t">Close county races by region <span class="pan-s">context only</span></h3></div>
       <div id="disClust"></div>
     </div>
   </div>
   <div class="pan">
-    <div class="pan-hdr"><h3 class="pan-t">All counties: margin exposure</h3><button type="button" class="btn btn-ghost more-cols" data-more aria-pressed="false">More columns</button></div>
+    <div class="pan-hdr"><h3 class="pan-t">Counties to watch</h3><button type="button" class="btn btn-ghost more-cols" data-more aria-pressed="false">More columns</button></div>
     <div class="tscroll"><table class="tbl" id="disTbl"></table></div>
   </div>
 </div>
@@ -430,7 +433,7 @@
   <details class="pan fold tech"><summary class="pan-t">Technical detail</summary><div class="mt12">
   <div class="g3 mb12">
     <div class="pan">
-      <div class="pan-hdr"><h3 class="pan-t">By-election checks <span class="pan-s">2023–2024</span></h3></div>
+      <div class="pan-hdr"><h3 class="pan-t">By-election signals <span class="pan-s">27 Nov 2025</span></h3></div>
       <div id="byeList"></div>
     </div>
     <div class="pan">
@@ -444,22 +447,6 @@
   </div>
 
   </div></details>
-  <details class="pan fold tech analyst-only mt12"><summary class="pan-t">Experimental: synthetic indicators <span class="pan-s">not evidence · not used in any result</span></summary><div class="mt12">
-  <p class="note u-fs12 u-lh-relaxed mb12"><strong>These scores are invented formulas, not measurements.</strong> Each combines model outputs (margins, turnout, third-force share) with fixed regional terms chosen by the authors; no survey, price series or incident data enters them. They are shown for method discussion only, are hidden in Public view, and never feed the headline, the simulations or the exports.</p>
-  <div class="g3 mb12">
-    <div class="pan">
-      <div class="pan-hdr"><h3 class="pan-t">Political-economy stress <span class="pan-s">synthetic</span></h3></div>
-      <div id="politicalEconomyPanel"></div>
-    </div>
-    <div class="pan">
-      <div class="pan-hdr"><h3 class="pan-t">Civic-process risk <span class="pan-s">synthetic</span></h3></div>
-      <div id="civicRiskPanel"></div>
-    </div>
-    <div class="pan">
-      <div class="pan-hdr"><h3 class="pan-t">Market-continuity risk <span class="pan-s">synthetic</span></h3></div>
-      <div id="marketRiskPanel"></div>
-    </div>
-  </div>
 </div>
 
 

@@ -9,7 +9,7 @@ const POLL_HISTORY=[
    polls:[
     {p:'Ipsos Synovate',field:'15–19 Feb 2013',a:44.8,b:44.4,url:'https://books.openedition.org/africae/1482?lang=en'},
     {p:'Infotrak',field:'Feb 2013',a:44.5,b:46.0,url:'https://books.openedition.org/africae/1482?lang=en'}]},
-  {year:2017,result:{a:54.17,b:44.94},note:'August 2017 declared result (annulled by the Supreme Court; the October re-run was boycotted)',
+  {year:2017,result:{a:54.27,b:44.74},note:'August 2017 declared result, as IEBC announced it on 11 Aug 2017 (annulled by the Supreme Court; the October re-run was boycotted)',
    polls:[
     {p:'Ipsos',field:'3–12 Jul 2017',a:47,b:43,url:'https://www.capitalfm.co.ke/news/2017/07/infotrak-survey-shows-raila-now-more-popular-than-uhuru-while-ipsos-shows-reverse/'},
     {p:'Infotrak',field:'16–22 Jul 2017',a:46,b:47,url:'https://www.capitalfm.co.ke/news/2017/07/infotrak-survey-shows-raila-now-more-popular-than-uhuru-while-ipsos-shows-reverse/'}]},
@@ -56,7 +56,9 @@ function pollErrorStats(years){
 const POLL_ERR=pollErrorStats();
 
 // The national undecided pool is recalculated from the selected polling universe
-// in applyModelBase. The earlier Central / Mt Kenya regional observation remains
-// a historical regional assumption until a complete reviewed crosstab replaces it.
-const UNDECIDED={national:0.20,regions:{MTK:0.26},
-  sources:['National: weighted published undecided shares from the active poll universe','Regional assumption: Infotrak Research, Jul 2026 (26% undecided in Central / Mt Kenya)']};
+// in applyModelBase. Regional differences are kept as ratios to the national rate
+// measured in the same poll, so they scale with the current national rate instead of
+// pinning a region to a figure from another month: Infotrak (fieldwork 22-26 Jun 2026,
+// released 13 Jul) found 26% undecided in Central against 18% nationally.
+const UNDECIDED={national:0.20,regionRatio:{MTK:26/18},
+  sources:['National: weighted published undecided shares from the active poll universe','Regional ratio: Infotrak Research, released 13 Jul 2026 (26% undecided in Central against 18% nationally)']};
