@@ -70,7 +70,12 @@ Live: https://dansamuka.github.io/votewatch/
      default, IEBC's 28.5m target scenario, or the 2022 certified register),
      the polls (all published by default, or validated only) and past poll bias
      (off by default; on adds the +4.2-point average miss of the final polls in
-     2013–2022 to team A's two-way share). Presets follow these settings.
+     2013–2022 to team A's two-way share). Presets follow these settings. If
+     the last three months hold no usable poll for the selected view, levels,
+     their uncertainty and the undecided rate all fall back to the full history
+     together, and the sidebar says so. The Signals tab shows each poll's weight
+     in the current average; polls with unverified methods count only in the
+     all-published view, where they can carry most of the weight.
    - each poll is turned into shares of its decided respondents, and a name the
      poll does not list shares its "other" figure; polls are then weighted by
      recency, sample size and pollster quality, with no prior or shrinkage. Each
@@ -98,8 +103,11 @@ Live: https://dansamuka.github.io/votewatch/
    - young voters back team A 10 points less than older voters (adjustable);
      this matters when youth turnout changes, and changes every named
      contestant's share
-   - every control labelled in points moves its side by exactly that many
-     points (a zero-sum transfer from everyone else in proportion to share)
+   - on its own, every control labelled in points moves its side by exactly
+     that many points (a zero-sum transfer from everyone else in proportion to
+     share); a side holding every vote in a ward cannot lose any. Combined
+     controls apply in order (team A, team B, third force, protest), each to the
+     shares the last one left, so their effects do not simply add up
    - the protest-vote slider is the only share that goes to no modelled
      candidate; it counts as votes for candidates outside the model
    - home counties get ×1.25

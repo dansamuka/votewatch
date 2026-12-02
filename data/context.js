@@ -1,8 +1,9 @@
 // Political context and national presidential-preference polls (date is tracked in CTX_AS_OF).
 // Polls are taken from the kenya-election-intelligence-engine repo
 // (data/foundation/poll_results_long.json + polls_normalized.json). `eligible`
-// mirrors that repo's model_eligible flag: Mizani and Politrack are shown but
-// held out of averages until their methodology is verified.
+// mirrors that repo's model_eligible flag: polls whose methodology is not yet
+// verified are left out of the "validated only" view and included in the default
+// "all published" view, where they can carry most of the weight.
 // Regional-only polls (e.g. Infotrak "Mulembe Nation", Western only) are excluded.
 
 const CTX_AS_OF='2026-12-01';
@@ -24,13 +25,13 @@ const POLLS=[
   {"uid":"2025_11_17_tifa_research_preferred_presidential_aspirant_https_www_tifaresearch_com_wp_content_uploads_2023_03_tifa_research_political_alignments_and_2027_election_prospects_14_may","date":"2025-11-17","field":"10–17 November 2025","pollster":"TIFA Research","n":2053,"eligible":true,"url":"https://www.tifaresearch.com/wp-content/uploads/2023/03/TIFA-Research_Political-Alignments-and-2027-Election-Prospects_14-May-2026.pdf","r":{"Edwin Sifuna":10,"Fred Matiang'i":16,"Kalonzo Musyoka":18,"Rigathi Gachagua":8,"William Ruto":25}}
 ];
 
-// A poll regrouped by the current teams (decided voters, undecided dropped):
-// team A, team B, and everyone else. Uses the live team assignment S.cfg.
+// A poll regrouped by the current teams: team A, team B and everyone else, as shares
+// of decided respondents computed exactly as the model does (pollDecidedShares: the
+// listed names plus "other" in the denominator). Uses the live team assignment S.cfg.
 function pollTeams(p){
-  const b={inc:0,opp:0,tf:0},asg=(typeof S!=="undefined"&&S.cfg&&S.cfg.assign)||{};
-  for(const [name,v] of Object.entries(p.r)){const t=asg[name];b[t===0?"inc":t===1?"opp":"tf"]+=v;}
-  const t=b.inc+b.opp+b.tf||1;
-  return {inc:b.inc/t*100,opp:b.opp/t*100,tf:b.tf/t*100};
+  const asg=(typeof S!=="undefined"&&S.cfg&&S.cfg.assign)||{},d=pollDecidedShares(p)||{},b={inc:0,opp:0};
+  for(const [name,v] of Object.entries(d)){const t=asg[name];if(t===0)b.inc+=v;else if(t===1)b.opp+=v;}
+  return {inc:b.inc,opp:b.opp,tf:Math.max(0,100-b.inc-b.opp)};
 }
 
 // Dated, sourced facts behind the political-context options.
@@ -152,7 +153,7 @@ function candidatePollEstimate(name,includeHeld=false,window='3m'){
   }
   return{avg:sw?sv/sw:0,polls:n,mean:swR?svR/swR:null,weight:sw};
 }
-function pollUndecidedEstimate(includeHeld=false,window='3m'){
+function pollUndecidedEstimate(includeHeld=false,window=POLL_WINDOW_USED[includeHeld?'all':'validated']){
   let sw=0,sv=0;
   for(const p of POLLS){
     if(!Number.isFinite(p.undecided)||p.undecided<0||p.undecided>100)continue;
@@ -163,7 +164,14 @@ function pollUndecidedEstimate(includeHeld=false,window='3m'){
 // avgVal / avgAll: model levels for the two poll universes; poll / pollAll: weighted
 // means of the published figures (shown in the Teams panel). avg is the active level.
 // A universe with no usable poll in the selected period falls back to its full history.
+// POLL_WINDOW_USED is that effective window per universe; applyModelBase uses it for the
+// candidate levels, their uncertainty and the undecided rate alike, and the page says so.
 const POLL_WINDOW_USED={validated:'3m',all:'3m'};
+// Share of the active average (source view and effective window) that one poll carries.
+function pollActiveWeight(p,includeHeld=false){
+  const win=POLL_WINDOW_USED[includeHeld?'all':'validated'],w=q=>pollDecidedShares(q)?_pollWeight(q,includeHeld,win):0;
+  const tot=POLLS.reduce((a,q)=>a+w(q),0);return tot?w(p)/tot:0;
+}
 function refreshCandidateEstimates(window='3m'){
   const has=held=>POLLS.some(p=>_pollWeight(p,held,window)>0&&pollDecidedShares(p));
   POLL_WINDOW_USED.validated=has(false)?window:'all';POLL_WINDOW_USED.all=has(true)?window:'all';

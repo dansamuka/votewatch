@@ -49,9 +49,13 @@ results in this file.
    the supporters who would follow them from off the ticket, whatever their role.
    The off-ticket slider preserves priors at its default and respects 0%/100%
    endpoints. Every control labelled in points is a zero-sum transfer
-   (`pushShare`): it moves its side by exactly the label, taking from everyone
-   else in proportion to share. Youth and undecided flows to "other candidates"
-   go to the named contestants outside teams A and B.
+   (`pushShare`): on its own it moves its side by exactly the label, taking from
+   everyone else in proportion to share. A side holding every vote in a ward
+   cannot lose any (the move is capped, never sent to the protest vote), and a
+   third-force test event has no effect where no named third contestant has
+   support. Combined controls apply in order (team A, team B, third force,
+   protest), each to the shares the last one left. Youth and undecided flows to
+   "other candidates" go to the named contestants outside teams A and B.
 4. **Undecided voters.** Polls are shares of decided voters, so by default the
    undecided split in proportion. Separate sensitivities test the A/B break,
    movement to other contestants and turnout of the undecided cohort. The A/B
@@ -177,6 +181,31 @@ wave dates and a Western Kenya regional poll it had counted as national; both Vo
 rows now follow the corrected upstream records. The tally's register was wrong
 for Baringo North and had not moved with the swapped Kajiado East/West and Maara rows;
 the official 2022 register is used throughout.
+
+## Second review: 2 December 2026
+
+An independent review of the merged fixes found five issues, all reproduced and fixed:
+
+- **Window fallback.** With no usable poll in the last three months, candidate levels
+  fell back to the full history while the undecided rate dropped to a 20% default
+  (full history: 10.8%) and uncertainty kept the three-month table. One effective
+  window per source view now feeds all three, and the sidebar and report say so.
+- **Run-off pairing.** The header, race strip and report printed the share of runs
+  with any run-off beside the named pairing. In the Ruto-vs-top-four preset with
+  +5 for team B, 99% of runs went to a run-off but the named pair met in 54.5%. The
+  pairing's own share now comes from the simulated pairing counts, with the overall
+  run-off share beside it when larger. (The default line-up was unaffected: its
+  only simulated pairing is A vs B.)
+- **Protest votes from a swing.** A negative move for a side holding every vote in a
+  ward sent the released share to the protest vote (5.6% with every candidate on
+  team A). The move is now capped; a third-force test event likewise no longer
+  creates protest votes where no third contestant has support.
+- **Poll display.** Polls with unverified methods were labelled "held out" although
+  the default view counts them (they carry 66% of its weight). Rows now show their
+  weight in the current average, and the bars use the model's decided-share
+  calculation, "other" included.
+- **Windows path.** `scripts/test-poll-sync.mjs` resolves its script with
+  `fileURLToPath`.
 
 ## Open
 

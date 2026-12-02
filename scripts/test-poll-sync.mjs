@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'votewatch-poll-sync-'));
 try{
@@ -17,7 +18,8 @@ try{
   fs.writeFileSync(path.join(tmp,'data/foundation/polls_normalized.json'),JSON.stringify(polls));
   fs.writeFileSync(path.join(tmp,'data/foundation/poll_results_long.json'),JSON.stringify(polls.flatMap(p=>Object.entries(p.r).map(([candidate,value])=>({poll_id:p.poll_id,candidate,value,metric:'percentage'})))));
   for(const name of ['polling_average','polling_average_all','polling_average_history','polling_average_all_history'])fs.writeFileSync(path.join(tmp,'data/model/'+name+'.json'),JSON.stringify([{poll_type:'presidential_horse_race',candidate:'William Ruto',uncertainty_margin:3.5}]));
-  const script=new URL('./sync-polls.mjs',import.meta.url).pathname;
+  // fileURLToPath, not URL.pathname, which gives /C:/... on Windows
+  const script=fileURLToPath(new URL('./sync-polls.mjs',import.meta.url));
   const run=()=>execFileSync(process.execPath,[script,'--source-dir',path.join(tmp,'data/foundation')],{cwd:tmp,encoding:'utf8'});
   run();const first=fs.readFileSync(path.join(tmp,'data/context.js'),'utf8');
   const rows=new Function(first+';return POLLS;')();
