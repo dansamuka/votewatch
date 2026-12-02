@@ -23,14 +23,14 @@ function physical(r,tf=V.S.tf){
   for(const c of r.ctyRes){
     check([c.i,c.o,c.t,c.unallocated,c.to].every(x=>Number.isFinite(x)&&x>=-1e-10&&x<=1+1e-10),c.name+': bounded shares');
     near(c.i+c.o+c.t,1,1e-9,c.name+': shares sum to one');
-    near(c.to,c.tv/c.pop,1e-12,c.name+': turnout is vote-weighted');
+    near(c.to,(c.cv??c.tv)/c.pop,1e-12,c.name+': turnout is ballots cast over the register');
     near(c.oc.reduce((s,v)=>s+v,0)+c.unallocated*c.tv,c.tfv,1e-5,c.name+': named others and protest vote reconcile');
     check(c.tv<=c.pop+1e-5&&c.tv>=0,c.name+': votes do not exceed register');
   }
   if(r.wardRes.length){
     check(r.wardRes.length===1450,'all wards returned');
     check(r.wardRes.every(w=>[w.inc,w.opp,w.tf,w.to].every(Number.isFinite)&&Math.abs(w.inc+w.opp+w.tf-1)<1e-9),'ward shares reconcile');
-    near(r.wardRes.reduce((s,w)=>s+w.voters*w.to,0),n.v,1e-5,'wards reconcile nationally');
+    near(r.wardRes.reduce((s,w)=>s+(w.valid??w.voters*w.to),0),n.v,1e-5,'wards reconcile nationally (valid votes)');
   }
   const order=[['inc',n.i],...(n.B?.members.length?[['opp',n.o]]:[]),...n.others.map(o=>[o.key,o.share])].sort((a,b)=>b[1]-a[1]);
   const pair=V.r2pair(n);
@@ -126,10 +126,12 @@ test('Run-off considers two leading third-party contestants',()=>{
   check(pair.a==='t2'&&pair.b==='t3','two others can both qualify');
 });
 test('A third team can win outright; exactly 50% is not a majority',()=>{
-  const make=share=>({nat:{i:1-share,o:0,B:{members:[1]},others:[{idx:0,key:'t2',share}]},ctyRes:Array.from({length:47},()=>({i:1-share,o:0,tv:1,oc:[share]}))});
+  // 1,000 valid votes per county: Art. 138 is tested on whole-vote tallies, and one vote per
+  // county cannot represent an exact 50% split.
+  const make=share=>({nat:{i:1-share,o:0,B:{members:[1]},others:[{idx:0,key:'t2',share}]},ctyRes:Array.from({length:47},()=>({i:1-share,o:0,tv:1000,oc:[share*1000]}))});
   check(V.firstRoundWinner(make(0.6))==='t2','third team clears national and county tests');
   check(V.firstRoundWinner(make(0.5))===null,'50% is not over 50%');
-  const narrow=make(0.6);narrow.ctyRes.forEach((c,i)=>c.oc[0]=i<23?0.6:0.2);
+  const narrow=make(0.59);narrow.ctyRes.forEach((c,i)=>{c.oc[0]=i<23?1000:200;c.i=1-c.oc[0]/1000;}); // 59% nationally, 25%+ in only 23 counties
   check(V.firstRoundWinner(narrow)===null,'national majority alone is insufficient');
 });
 test('Missing second contestant never creates a fictitious run-off',()=>{
@@ -181,7 +183,7 @@ test('CSV exports reconcile rows, registers and turnout',()=>{
   const r=V.sim({},false,false,true);V.S.wards=r.wardRes;
   for(const kind of ['county','ward','results2022']){const rows=V.csvRows(kind,r);check(rows.length>1,kind+': data exists');check(rows.every(row=>row.length===rows[0].length),kind+': consistent columns');}
   const rows=V.csvRows('county',r),head=rows[0];
-  const votes=head.indexOf('VotesCast'),reg=head.indexOf('RegisteredVoters');
+  const votes=head.indexOf('ValidVotes'),reg=head.indexOf('RegisteredVoters');
   near(rows.slice(1).reduce((s,row)=>s+row[reg],0),V.WARDS.reduce((s,w)=>s+w.voters,0),0,'CSV register equals the active register scenario');
   near(rows.slice(1).reduce((s,row)=>s+row[votes],0),r.nat.v,24,'rounding-bounded CSV vote total');
 });
