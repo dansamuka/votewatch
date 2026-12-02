@@ -10,7 +10,8 @@ Live: https://dansamuka.github.io/votewatch/
 
 1. **Teams** (left, or the top panel on mobile): every candidate polling in
    2026 is listed with their weighted average in the selected polling period and source
-   view (* one poll, pulled toward a small prior; † no poll in this view). Put each one on team A (Ruto's
+   view (* one poll lists them; † no poll in this view lists them, so they get a
+   share of those polls' "other" figure). Put each one on team A (Ruto's
    side), team B, an extra team (up to four), or Solo. Then adjust
    follow-through, swings, youth turnout, protest vote and turnout by region.
 
@@ -27,8 +28,9 @@ Live: https://dansamuka.github.io/votewatch/
      transfer poorly); the presidential candidate keeps all their supporters
    - preset "No third force" keeps Matiang'i and Nyoro with the opposition
      for comparison
-   - turnout by region: Mt Kenya −12%, Rift Valley +2%, Nyanza −3%,
-     Ukambani +4%, Coast −5%, Western −5% (relative to each region's base)
+   - every region votes at its 2022 turnout; the preset "Three-way split,
+     uneven turnout" applies Mt Kenya −12, Rift Valley +2, Nyanza −3,
+     Ukambani +4, Coast −5 and Western −5 points
    - Research mode: 5,000 seeded runs. A quick 400-run estimate shows first
      ("refining…") and the full run finishes in the background.
 
@@ -40,7 +42,13 @@ Live: https://dansamuka.github.io/votewatch/
    `data/context.js`; e.g. Kalonzo keeps 86% in Ukambani, 70% elsewhere).
    Crossing rises where the other side is locally strong. The sliders under
    "Where the others go" scale these priors; the cross-over share varies ±25%
-   between simulations.
+   between simulations. Every valid vote goes to a named contestant, so
+   "someone else" needs a destination: the setting "Where do supporters who
+   leave go?" sends them to third parties in proportion to local support, each
+   taking at most its own local base, with the rest staying home (default), or
+   all home, or to anyone including the rival. The uncertainty note shows team
+   A's round-one range across the three and who, if anyone, wins outright
+   under each.
 
    **Ruto's running mate** can also be someone outside the presidential polls,
    with a small assumed regional pull for team A: Kithure Kindiki (+3 Meru &
@@ -51,35 +59,49 @@ Live: https://dansamuka.github.io/votewatch/
    +3 more in Bungoma). With
    Mbadi or Wanga, Oburu Odinga's supporters follow as if he were on the
    ticket. Or pick an opposition defector: they join team A, and because they
-   are crossing sides only the off-ticket share of their supporters (55%)
-   follows. Edit `RM_PICKS` in `js/app.js` to add names or change effects.
+   are crossing camps only 60% of the supporters who would follow them from off
+   the ticket come along (`DEFECTOR_KEEP`), whatever their role. Edit `RM_PICKS`
+   in `js/app.js` to add names or change effects.
 
    Eugene Wamalwa and Jeremiah Kioni have no published presidential polling,
    so they are not separate entries in the model.
    **How the model treats polls and voters** (details in `docs/AUDIT.md`):
-   - **Evidence** (sidebar): the voter register (IEBC's 28.5m target scenario by
-     default, the 2022 certified register, or the current 25.04m proxy),
-     the polls (all published by default, or validated only) and past poll bias (off by default; on adds the +4.1-point
-     average miss of the final polls in 2013–2022 to team A's two-way share)
-   - polls are weighted by recency, sample size and pollster quality; one to
-     three polls are pulled toward a small prior; each team gets its own poll
-     error per run
-   - the simulations' national error is calibrated to Kenya's record: team A's
-     two-way share varies by 4.1 points, the RMS miss of the final polls in
-     2013, 2017 and 2022 (`data/history.js`, `scripts/calibrate-error.mjs`)
-   - undecided voters (nationally weighted from the selected polling view, with
-     separately dated regional assumptions) split like decided
+   - **Evidence** (sidebar): the voter register (the current 25.04m proxy by
+     default, IEBC's 28.5m target scenario, or the 2022 certified register),
+     the polls (all published by default, or validated only) and past poll bias
+     (off by default; on adds the +4.2-point average miss of the final polls in
+     2013–2022 to team A's two-way share). Presets follow these settings.
+   - each poll is turned into shares of its decided respondents, and a name the
+     poll does not list shares its "other" figure; polls are then weighted by
+     recency, sample size and pollster quality, with no prior or shrinkage. Each
+     team gets its own poll error per run
+   - the simulations' national error is calibrated to Kenya's record: at the
+     final-week horizon team A's two-way share varies by 4.2 points, the RMS
+     miss of the final polls in 2013, 2017 and 2022 (`data/history.js`,
+     `scripts/calibrate-error.mjs`). The error widens with the time left before
+     10 Aug 2027 (×(1 + days/200), at most ×2), since polls months out miss by
+     more than final-week polls
+   - undecided voters (nationally weighted from the selected polling view; Mt
+     Kenya at 26/18 of the national rate, the ratio in Infotrak's 13 Jul 2026
+     release) split like decided
      voters by default; separate sensitivities test the A/B break, movement to
      other candidates and participation of the undecided cohort. The A/B break
      also varies in simulations, most where more voters are undecided
    - in a run-off, each eliminated candidate's voters split by
-     candidate-by-region priors (`RUNOFF_INC_PRIORS`), with a separate shock
-     for each candidate in every simulation; protest votes split evenly. Because
+     candidate-by-region priors (`RUNOFF_INC_PRIORS`), weighted by each member's
+     support in that county, with one shock per eliminated contestant in every
+     simulation, shared across counties and drawn on the logit scale so each
+     region's average stays at its prior; protest votes split evenly. Because
      Kenya has no observed presidential run-off under the current constitution,
      deterministic views keep turnout neutral while simulations add zero-mean
      finalist/transfer-voter remobilisation uncertainty
    - young voters back team A 10 points less than older voters (adjustable);
-     this matters when youth turnout changes
+     this matters when youth turnout changes, and changes every named
+     contestant's share
+   - every control labelled in points moves its side by exactly that many
+     points (a zero-sum transfer from everyone else in proportion to share)
+   - the protest-vote slider is the only share that goes to no modelled
+     candidate; it counts as votes for candidates outside the model
    - home counties get ×1.25
    - events such as development tours are listed in Signals but never added
      as vote points; "Test events" in the header is a hypothetical sandbox
@@ -153,13 +175,19 @@ docs/AUDIT.md           engine and data audit, method and calibration notes
 `scripts/validate-model.mjs` (run by the Pages workflow before every build; a
 failure blocks deployment) reports:
 
-- **integrity checks** (321): geography 47 / 290 / 1,450; the 2022 register;
-  register scenarios reconcile exactly to every county; 2022 results against the
-  IEBC declaration and the county figures; 2017 history; the poll-error record;
-  poll separation; undecided rates and A/B/other/turnout sensitivities; shares
-  sum to 100%; deterministic run-off vote conservation plus stochastic
-  remobilisation bounds; the bias correction; simulated error matches the 4.1-point
-  record; no failed draws; seeded reproducibility; sandbox labels; the back-test
+- **integrity checks** (557): geography 47 / 290 / 1,450; the 2022 register;
+  register scenarios reconcile exactly to every county; ward turnout matches each
+  county's 2022 turnout; data-quality tiers and regions follow their rules; 2022
+  results against the IEBC declaration and the county figures; 2017 history; the
+  poll-error record; poll aggregation (levels are weighted decided shares and add
+  up to 100%); undecided rates and A/B/other/turnout sensitivities; named
+  contestants hold 100% of valid votes in every county; every point control
+  moves its side by its label; youth turnout reaches every contestant; a defector
+  brings fewer supporters than an ordinary running mate; presets match the header
+  with poll bias on; run-off transfer rates average their priors; deterministic
+  run-off vote conservation plus stochastic remobilisation bounds; the bias
+  correction; simulated error within 5% of the 4.2-point record in both poll
+  views; no failed draws; seeded reproducibility; sandbox labels; the back-test
   file matches the current history; candidate splits agree with independent
   county compilations in all 47 counties; the county error comes from the back-test
 - **sanity bounds** (6): judgement bounds such as Kisii's third force at 45–65%.
@@ -217,18 +245,22 @@ node scripts/build-wards.mjs <path-to-kenya-data-atlas>
   registration drive. 1,440 wards come straight
   from the gazette; the 10 Mandera East and Lafey wards are on a boundary hold
   in the atlas and share their constituency's official total equally.
-- **Turnout:** each county's turnout base, varied by constituency using 2022
-  presidential Form 34B turnout (186 of 290 constituencies published;
-  the rest keep the county base).
+- **Turnout:** each constituency's own 2022 presidential turnout: the Form 34B
+  figure for the 186 of 290 constituencies the atlas publishes, else the tally's
+  valid plus rejected votes over the official register. This replaced a regional
+  placeholder (`turnoutBase`) that missed some counties by up to 17 points.
 - **2022 presidential results:** votes for all 290 constituencies from a
   public tally of IEBC Forms 34B (`data/source/pres2022-constituency-tally.csv`),
   checked against the atlas's official Form 34B reads: 224 match, 17 were
   rescaled to the official total, 4 had been recorded under the wrong
   constituency and are swapped back, 45 have no official read to check
-  against. National total: Ruto 50.45% (IEBC declared 50.49% with diaspora
-  and prisons). Written to `data/results2022.js`; they also replace the
+  against. Registered voters are the official 2022 constituency register (the
+  tally's figure was wrong in a few rows). National total: Ruto 50.49%, as
+  IEBC declared. Written to `data/results2022.js`; they also replace the
   county 2022 shares in `data/counties.js`, which were wrong (e.g. Mandera
-  had Ruto at 74%; he won 21%).
+  had Ruto at 74%; he won 21%), and set each county's 2022 turnout, region
+  (from `COUNTY_GROUP`) and data-quality tier (high, medium or low when up to
+  15%, 35% or more of its register sits in the 45 unchecked constituencies).
 - **Wards** share their constituency's 2022 result: IEBC publishes no
   ward-level presidential totals. The county panel lists constituencies with
   the actual 2022 result beside the 2027 estimate; Export has the 2022
@@ -271,10 +303,19 @@ contestants' election thresholds, reproducibility, scenario isolation, exports
 and 100 combined-control stress cases. Browser checks also cover the 21 sliders,
 evidence selectors, team and ticket controls, presets, presentation, map and exports.
 
-Coalition leakage without a named recipient is now shown separately as
-**Unallocated preferences**. A remaining solo candidate no longer inherits that
-entire pool; moving the last solo candidate onto a team no longer sends the pool
-to its rival. The pool stays in the unresolved first-round preference denominator,
-cannot win or qualify for a run-off, and splits evenly in the neutral run-off
-sensitivity. This is an explicit scenario assumption, not measured support for a
-candidate. Other run-off split controls remain alternative sensitivities.
+Coalition leakage without a named recipient was shown separately as
+"Unallocated preferences" and kept in the 50% and 25% denominators, which no
+real count does. Since the 2 December 2026 engine review it goes to a real
+destination chosen under "Where do supporters who leave go?" (third parties up
+to their local base, then home, by default). A remaining solo candidate still
+cannot inherit the whole pool. The only share outside the named contestants is
+the protest-vote slider.
+
+## Engine review: 2 December 2026
+
+The fixes from the engine and calculation review (point controls that delivered
+14–83% of their label, the unallocated bloc, uncertainty that ignored the time
+to election, poll aggregation, defaults, presets, defectors, youth and undecided
+flows, run-off shocks, the dispute score, map indicators, ward turnout,
+data-quality tiers, regions, the 2017 result and the by-election panel) are
+listed with before and after figures in `docs/AUDIT.md`.
