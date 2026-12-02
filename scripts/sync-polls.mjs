@@ -34,7 +34,12 @@ const evaluate=new Function(currentBlock+';return POLLS;');
 const existing=evaluate();
 const supported=new Set(['preferred_presidential_aspirant','preferred_presidential_candidate','presidential_preference','presidential_preference_reported']);
 let added=0,updated=0,held=0;
-const today=new Date().toISOString().slice(0,10);
+// Polls are dated in Kenyan time (UTC+3 all year); a UTC date would skip a poll
+// released on the evening of its publication day until the next run.
+const today=new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
+// Rows dated before this were curated by hand when the sync started; upstream rows that
+// old are matched and refreshed, but never added as new records.
+const SYNC_FROM='2026-10-03';
 for(const p of polls){
  if(!supported.has(p.poll_type))continue;
  if(String(p.geography||'').toLowerCase()!=='kenya')continue;
@@ -42,12 +47,15 @@ for(const p of polls){
  if(!/^\d{4}-\d\d-\d\d$/.test(p.date)||p.date>today)continue;
  const votes=perId.get(p.poll_id);
  if(!votes||Object.keys(votes).length<2)continue;
- const index=existing.findIndex(x=>x.date===p.date&&x.pollster===p.pollster);
- if(index<0&&p.date<'2026-10-03')continue;
+ // Match on the upstream poll id, so a corrected date updates the record instead of
+ // adding a duplicate; rows not yet carrying an id fall back to date and pollster.
+ let index=existing.findIndex(x=>x.uid===p.poll_id);
+ if(index<0)index=existing.findIndex(x=>!x.uid&&x.date===p.date&&x.pollster===p.pollster);
+ if(index<0&&p.date<SYNC_FROM)continue;
  // Update existing records too: upstream methodology reviews must reach the model.
  // Preserve separately curated display metadata while refreshing authoritative fields.
  const eligible=p.model_eligible===true;
- const row={...(index<0?{}:existing[index]),date:p.date,field:p.fieldwork_dates||'not disclosed',pollster:p.pollster,
+ const row={...(index<0?{}:existing[index]),uid:p.poll_id,date:p.date,field:p.fieldwork_dates||'not disclosed',pollster:p.pollster,
    n:Number.isFinite(Number(p.sample_size))&&Number(p.sample_size)>0?Number(p.sample_size):null,
    eligible,url:p.source_url||'',r:votes};
  if(!eligible)row.review=p.methodology_status||'Not approved for central estimate';
@@ -60,6 +68,9 @@ for(const p of polls){
  for(const [source,key] of [['No response','didNotSay'],['Did not say','didNotSay'],['None','none'],['None / would not vote','none']]){
    if(p.response_categories?.[source]!=null)row[key]=Number(p.response_categories[source]);
  }
+ // Fields corrected here against the publisher's release (listed in a row's keep) are
+ // not overwritten until the upstream ledger carries the same correction.
+ if(index>=0)for(const k of existing[index].keep||[]){if(k in existing[index])row[k]=existing[index][k];else delete row[k];}
  if(index<0){existing.push(row);added++;if(!eligible)held++;}
  else if(JSON.stringify(existing[index])!==JSON.stringify(row)){existing[index]=row;updated++;}
 }
