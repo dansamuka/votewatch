@@ -24,7 +24,8 @@ function contestants(c,nat){
   });
   return out.sort((a,b)=>b.v-a.v);
 }
-const LEAD_CUTS=[0.05,0.12,0.2,0.3],SHARE_CUTS=[0.15,0.3,0.45,0.6],TURN_CUTS=[0.55,0.62,0.69,0.76];
+// share classes break at 25% so the Article 138 county test reads straight off the map
+const LEAD_CUTS=[0.05,0.12,0.2,0.3],SHARE_CUTS=[0.15,0.25,0.4,0.55],TURN_CUTS=[0.55,0.62,0.69,0.76];
 function fillFor(c,nat){
   const m=VM.measure;
   if(m==='lead'){
@@ -87,7 +88,7 @@ function legend(nat){
     el.innerHTML=`<div class="mbar-row">${cs.map(c=>`<span class="lg-i">${steps(c.r)}${esc(c.name)}</span>`).join('')}</div><p class="mbar-note">Colour shows who leads; darker steps mean a bigger lead (under 5, 5–12, 12–20, 20–30, over 30 points).</p>`;
   }else{
     const r=VM.measure==='a'?'a':VM.measure==='b'?'b':'t';
-    const lab=VM.measure==='turnout'?'Turnout: under 55% → over 76%':`${esc(VM.measure==='a'?S.cfg.teams[0]:S.cfg.teams[1])} share: under 15% → over 60%`;
+    const lab=VM.measure==='turnout'?'Turnout: under 55% → over 76%':`${esc(VM.measure==='a'?S.cfg.teams[0]:S.cfg.teams[1])} share: under 15% → over 55%, with a class break at the 25% line`;
     el.innerHTML=`<div class="mbar-row"><span class="lg-i">${steps(r)}</span><span class="mbar-note">${lab}</span></div>`;
   }
 }
@@ -136,7 +137,7 @@ function card(nat){
   }
   const cs=contestants(c,nat),co=CO.find(x=>x.name===name)||{};
   const lead=cs[0],second=cs[1];
-  const shown=cs.concat(c.unallocated>1e-12?[{key:'unallocated',name:'Unallocated preferences',v:c.unallocated,col:'var(--others)'}]:[]).sort((a,b)=>b.v-a.v);
+  const shown=cs.concat(c.unallocated>1e-12?[{key:'unallocated',name:'Protest vote',v:c.unallocated,col:'var(--others)'}]:[]).sort((a,b)=>b.v-a.v);
   body.innerHTML=`${outlineSVG(name)}
     <div class="cty-res">${shown.filter(x=>x.v>=0.005).slice(0,5).map(x=>`<div class="cty-bar"><span class="nm">${esc(x.name)}</span><span class="tr"><i style="width:${(x.v*100).toFixed(1)}%;background:${x.col}"></i></span><b>${p1(x.v)}</b></div>`).join('')}</div>
     ${(()=>{const q=S.mc&&S.mc.cty&&S.mc.cty[name];return q?`<p class="cty-range">In 80% of simulations: ${esc(S.cfg.teams[0])} ${p0r(q.iLo)}–${p0r(q.iHi)}${nat.B&&nat.B.members.length?`, ${esc(S.cfg.teams[1])} ${p0r(q.oLo)}–${p0r(q.oHi)}`:''}. ${esc(S.cfg.teams[0])} reaches 25% in ${p0r(q.p25)} of them. ${typeof BACKTEST!=='undefined'?`Ranges include county-level error calibrated on 2022: ${Math.round(BACKTEST.variants.find(v=>v.id==='regional-bias-cal').coverage80)}% of counties fell inside their 80% range in the back-test.`:''}</p>`:'';})()}
@@ -144,7 +145,7 @@ function card(nat){
     <div class="cty-stats">
       <span>Leader <b>${esc(lead.name)}</b> by ${p1(lead.v-(second?second.v:0))}</span>
       <span>Turnout <b>${p1(c.to)}</b></span>
-      ${(()=>{const i=WARDS.findIndex(w=>w.county===name);return i>=0&&typeof WU!=='undefined'?`<span title="National undecided share follows the selected poll window and source view; Mt Kenya retains a separately dated regional assumption">Undecided <b>${p0r(WU[i])}</b></span>`:'';})()}
+      ${(()=>{const i=WARDS.findIndex(w=>w.county===name);return i>=0&&typeof WU!=='undefined'?`<span title="National undecided share follows the selected poll window and source view; Mt Kenya keeps its same-poll ratio to the national rate (Infotrak, Jul 2026)">Undecided <b>${p0r(WU[i])}</b></span>`:'';})()}
       <span>Registered <b>${(co.projectedVoters2027||0).toLocaleString('en-KE')}</b></span>
       <span>Votes cast <b>${Math.round(c.tv).toLocaleString('en-KE')}</b></span>
       <span>${esc(S.cfg.teams[0])} 25%+ <b>${c.i>=0.25?'Yes':'No'}</b></span>
