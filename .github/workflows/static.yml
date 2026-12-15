@@ -5,6 +5,14 @@ on:
   # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
+    # Poll synchronization owns deployment for poll-sync maintenance changes.
+    paths-ignore:
+      - "scripts/sync-polls.mjs"
+      - "scripts/validate-model.mjs"
+      - "scripts/model-harness.mjs"
+      - "scripts/test-poll-sync.mjs"
+      - ".github/workflows/sync-polls.yml"
+      - ".github/workflows/static.yml"
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -12,6 +20,7 @@ on:
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -49,6 +58,19 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: '_site'
+      - name: Wait for Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..12}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id' | grep -q '[0-9]'; then
+              echo "Pages artifact metadata is available."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Uploaded Pages artifact metadata did not become visible."
+          exit 1
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

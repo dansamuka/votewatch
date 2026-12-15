@@ -6,9 +6,10 @@
 // "all published" view, where they can carry most of the weight.
 // Regional-only polls (e.g. Infotrak "Mulembe Nation", Western only) are excluded.
 
-const CTX_AS_OF='2026-12-01';
+const CTX_AS_OF='2026-12-15';
 
 const POLLS=[
+  {"uid":"2026_12_15_politrack_africa_preferred_presidential_candidate_https_thekenyatimes_com_breaking_news_ruto_takes_a_commanding_lead_in_2027_presidential_race_as_sifuna_overtakes_kalonz","date":"2026-12-15","field":"2–9 December 2026 (as reported)","pollster":"Politrack Africa","n":32374,"eligible":false,"url":"https://thekenyatimes.com/breaking-news/ruto-takes-a-commanding-lead-in-2027-presidential-race-as-sifuna-overtakes-kalonzo/","r":{"Edwin Sifuna":25,"Fred Matiang'i":6.3,"Kalonzo Musyoka":10.2,"Martha Karua":0.7,"Ndindi Nyoro":4,"Rigathi Gachagua":5,"William Ruto":45.4},"review":"PARTIALLY_DISCLOSED_PLATFORM_SAMPLE","undecided":3.3,"other":0.1},
   {"uid":"2026_12_01_infotrak_research_preferred_presidential_candidate_https_ntvkenya_co_ke_news_infotrak_poll_ruto_leads_with_sifuna_second","date":"2026-12-01","field":"24–26 November 2026 (as reported)","pollster":"Infotrak Research","n":5000,"eligible":false,"url":"https://ntvkenya.co.ke/news/infotrak-poll-ruto-leads-with-sifuna-second/","r":{"David Maraga":0.7,"Edwin Sifuna":29,"Fred Matiang'i":7,"Kalonzo Musyoka":8,"Martha Karua":1,"Ndindi Nyoro":2,"Rigathi Gachagua":7,"William Ruto":37},"review":"SECONDARY_REPORTING_CORROBORATED_PRIMARY_REPORT_PENDING","undecided":7,"other":0.3,"didNotSay":1},
   {"uid":"2026_11_27_stats_kenya_preferred_presidential_candidate_https_statskenya_co_ke_at_stats_kenya_about_who_will_win_the_2027_elections_stats_kenya_november_2026_survey_188","date":"2026-11-27","field":"2–27 November 2026","pollster":"Stats Kenya","n":1203,"eligible":true,"url":"https://statskenya.co.ke/at-stats-kenya/about/who-will-win-the-2027-elections-stats-kenya-november-2026-survey/188/","r":{"David Maraga":0.3,"Edwin Sifuna":19.6,"Fred Matiang'i":5.1,"Kalonzo Musyoka":5.9,"Ndindi Nyoro":1.4,"Rigathi Gachagua":5,"William Ruto":27.4},"undecided":11.5,"none":7.1,"didNotSay":16.8,"moe":3.65},
   {"uid":"2026_11_12_tifa_research_preferred_presidential_candidate_https_www_tifaresearch_com_wp_content_uploads_2023_03_tifa_polls_presidential_race_running_mates_and_political_parties_12_","date":"2026-11-12","field":"26 October – 5 November 2026","pollster":"TIFA Research","n":2036,"eligible":true,"url":"https://www.tifaresearch.com/wp-content/uploads/2023/03/TIFA_Polls_Presidential-Race-Running-Mates-and-Political-Parties_12-Nov-2026.pdf","r":{"Edwin Sifuna":31,"Fred Matiang'i":5,"Kalonzo Musyoka":9,"Ndindi Nyoro":1,"Rigathi Gachagua":4,"William Ruto":31},"undecided":15,"other":1,"didNotSay":2,"none":2},
@@ -89,7 +90,7 @@ const COUNTY_GROUP={
   MERU:['Meru','Tharaka - Nithi','Embu']
 };
 const GROUP_LABEL={NE:'North',KAL:'Kalenjin Rift',RIFT:'Mixed Rift',LUO:'Luo Nyanza',GUSII:'Gusii',WEST:'Western',NBI:'Nairobi',COAST:'Coast',KAMBA:'Ukambani',MTK:'Mt Kenya',MERU:'Meru & Embu'};
-const POLL_UNCERTAINTY={"recent":{"validated":{"William Ruto":3.5,"Edwin Sifuna":7.89,"Kalonzo Musyoka":3.5,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5},"all":{"William Ruto":4.76,"Edwin Sifuna":4.62,"Kalonzo Musyoka":4.89,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"Martha Karua":3.5,"David Maraga":3.5,"George Wajackoyah":3.5,"James Orengo":3.5,"Jimi Wanjigi":3.5}},"history":{"validated":{"William Ruto":3.5,"Edwin Sifuna":6.71,"Kalonzo Musyoka":4.45,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Babu Owino":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5,"Martha Karua":3.5},"all":{"William Ruto":3.88,"Edwin Sifuna":4.63,"Kalonzo Musyoka":3.79,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5,"Martha Karua":3.5,"Babu Owino":3.5,"George Wajackoyah":3.5,"James Orengo":3.5,"Jimi Wanjigi":3.5}}};
+const POLL_UNCERTAINTY={"recent":{"validated":{"William Ruto":3.5,"Edwin Sifuna":7.89,"Kalonzo Musyoka":3.5,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5},"all":{"William Ruto":4.9,"Edwin Sifuna":3.96,"Kalonzo Musyoka":4.2,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"Martha Karua":3.5,"David Maraga":3.5,"George Wajackoyah":3.5,"James Orengo":3.5,"Jimi Wanjigi":3.5}},"history":{"validated":{"William Ruto":3.5,"Edwin Sifuna":6.71,"Kalonzo Musyoka":4.45,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Babu Owino":3.5,"Ndindi Nyoro":3.5,"David Maraga":3.5,"Martha Karua":3.5},"all":{"William Ruto":4.21,"Edwin Sifuna":4.3,"Kalonzo Musyoka":3.5,"Fred Matiang'i":3.5,"Rigathi Gachagua":3.5,"Ndindi Nyoro":3.5,"Martha Karua":3.5,"David Maraga":3.5,"Babu Owino":3.5,"George Wajackoyah":3.5,"James Orengo":3.5,"Jimi Wanjigi":3.5}}};
 const CANDIDATES=[
   {name:'William Ruto',      lean:'bi',g:{NE:2.3,KAL:2.5,RIFT:1.45,LUO:1.3,GUSII:0.65,WEST:0.55,NBI:0.75,COAST:0.85,KAMBA:0.55,MTK:0.3,MERU:0.55},home:[]},
   {name:'Kalonzo Musyoka',   lean:'bo',g:{KAMBA:4.5,NBI:1.0,COAST:1.0,MTK:0.8,MERU:0.9,RIFT:0.7,WEST:0.55,LUO:0.45,GUSII:0.45,NE:0.5,KAL:0.2},home:['Kitui']},
@@ -119,14 +120,23 @@ function pollWindowStart(asOf=pollAsOf()){
   const last=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
   start.setUTCDate(Math.min(day,last));return start;
 }
+// Individual poll selection uses an explicit stable record key, never a pollster-wide blend.
+function pollInputKey(p){return 'poll:'+(p.uid||[p.date,p.pollster,p.url||''].join('|'));}
+function isSinglePollInput(window){return typeof window==='string'&&window.startsWith('poll:');}
+function selectedPoll(window){return isSinglePollInput(window)?POLLS.find(p=>pollInputKey(p)===window)||null:null;}
+function pollInputOptions(includeHeld=true,asOf=pollAsOf()){
+  return POLLS.filter(p=>(includeHeld||p.eligible)&&pollWithinWindow(p,'all',asOf)&&pollDecidedShares(p))
+    .sort((a,b)=>b.date.localeCompare(a.date)||a.pollster.localeCompare(b.pollster));
+}
 function pollWithinWindow(p,window='3m',asOf=pollAsOf()){
   const dt=new Date(p.date+'T00:00:00Z');
-  return Number.isFinite(+dt)&&dt<=asOf&&(window==='all'||dt>=pollWindowStart(asOf));
+  return Number.isFinite(+dt)&&dt<=asOf&&(isSinglePollInput(window)?pollInputKey(p)===window:window==='all'||dt>=pollWindowStart(asOf));
 }
 function _pollWeight(p,includeHeld=false,window='3m'){
   if(!p.eligible&&!includeHeld)return 0;
   const asOf=pollAsOf(),dt=new Date(p.date+'T00:00:00Z');
   if(!pollWithinWindow(p,window,asOf))return 0;
+  if(isSinglePollInput(window))return 1;
   const days=Math.max(0,(asOf-dt)/86400000),rec=Math.exp(-days/180);
   const sample=p.n?Math.min(1.20,Math.max(0.55,Math.sqrt(p.n/2000))):0.60;
   const q=POLLSTER_QUALITY[p.pollster]??0.65;
@@ -174,7 +184,8 @@ function pollActiveWeight(p,includeHeld=false){
 }
 function refreshCandidateEstimates(window='3m'){
   const has=held=>POLLS.some(p=>_pollWeight(p,held,window)>0&&pollDecidedShares(p));
-  POLL_WINDOW_USED.validated=has(false)?window:'all';POLL_WINDOW_USED.all=has(true)?window:'all';
+  // An explicit poll is never silently blended with historical records in either view.
+  POLL_WINDOW_USED.validated=isSinglePollInput(window)||has(false)?window:'all';POLL_WINDOW_USED.all=isSinglePollInput(window)||has(true)?window:'all';
   CANDIDATES.forEach(c=>{
     const v=candidatePollEstimate(c.name,false,POLL_WINDOW_USED.validated),a=candidatePollEstimate(c.name,true,POLL_WINDOW_USED.all);
     Object.assign(c,{avgVal:+v.avg.toFixed(3),avgAll:+a.avg.toFixed(3),polls:v.polls,pollsAll:a.polls,

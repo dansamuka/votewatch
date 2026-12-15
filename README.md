@@ -75,8 +75,14 @@ Live: https://dansamuka.github.io/votewatch/
      the last three months hold no usable poll for the selected view, levels,
      their uncertainty and the undecided rate all fall back to the full history
      together, and the sidebar says so. The Signals tab shows each poll's weight
-     in the current average; polls with unverified methods count only in the
-     all-published view, where they can carry most of the weight.
+     in the current polling input. Choose a weighted average or a dated individual
+     national poll from **Signals → Latest national polls → Use in scenarios** (also
+     in Evidence). A single poll has 100% weight, uses its own decided shares and
+     reported undecided share (20% assumption if missing), and retains pooled model
+     uncertainty as a sensitivity assumption, not its own margin of error. The
+     selection is shared by all scenario views and exports. Methodology-unverified
+     polls are available only in the all-published view; changing to validated-only
+     resets an ineligible selection to the three-month average.
    - each poll is turned into shares of its decided respondents, and a name the
      poll does not list shares its "other" figure; polls are then weighted by
      recency, sample size and pollster quality, with no prior or shrinkage. Each

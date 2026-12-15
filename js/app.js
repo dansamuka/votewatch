@@ -100,10 +100,22 @@ const ROUTES={
 // Effective polling window for a source view, and its label (with any fallback)
 function pollWindowUsed(pm=S.pollMode){return POLL_WINDOW_USED[pm==='all'?'all':'validated'];}
 function pollWindowLabel(pm=S.pollMode){
-  const used=pollWindowUsed(pm);
+  const used=pollWindowUsed(pm),p=selectedPoll(used);
+  if(p)return p.pollster+' · '+p.date+' (individual poll)';
   return used===S.pollWindow?(used==='all'?'Full history':'Last 3 calendar months'):'Full history (no usable poll in the last three months)';
 }
+function syncPollInputUI(){
+  const options='<option value="3m">Weighted average · last 3 months</option><option value="all">Weighted average · full history</option><optgroup label="Individual polls (newest first)">'+
+    pollInputOptions(S.pollMode==='all').map(p=>'<option value="'+mapEsc(pollInputKey(p))+'">'+mapEsc(p.pollster+' · '+p.date+(p.eligible?'':' · unverified'))+'</option>').join('')+'</optgroup>';
+  for(const id of ['pollWindowSelect','pollScenarioSelect']){
+    const el=$('#'+id);if(el){if(el.dataset.pollOptions!==options){el.innerHTML=options;el.dataset.pollOptions=options;}el.value=S.pollWindow;}
+  }
+  const p=selectedPoll(S.pollWindow),status=p?(p.eligible?'Methodology reviewed.':'Methodology not yet verified; all-published view only.')+' '+(Number.isFinite(p.undecided)?'Undecided share from this poll.':'Undecided share not disclosed; existing 20% model assumption used.')+' Existing pooled model uncertainty is retained as a sensitivity assumption, not this poll’s margin of error.':'Weighted-average inputs follow the selected poll eligibility and period.';
+  const note=$('#pollScenarioNote');if(note)note.textContent=status;
+}
 function pollTip(c){
+  const p=selectedPoll(pollWindowUsed());
+  if(p)return `${pollWindowLabel()} · ${Number.isFinite(p.r[c.name])?'Published: '+p.r[c.name]+'%':'Not separately reported; shares the poll’s “other” figure'} · model level (decided respondents): ${c.avg.toFixed(1)}% · pooled uncertainty retained as a model assumption`;
   return `${pollWindowLabel()} · Validated polls: ${c.val?c.poll.toFixed(1)+'% ('+c.polls+(c.polls===1?' poll':' polls')+')':'none'} · all published polls: ${c.pollsAll?c.pollAll.toFixed(1)+'% ('+c.pollsAll+')':'none'} · weighted by recency, sample and pollster · model level, as a share of decided respondents (a poll that omits the name gives it a share of its "other" figure): ${c.avg.toFixed(1)}%`;
 }
 function teamMembers(cfg,ti){return CANDIDATES.filter(c=>cfg.assign[c.name]===ti).sort((a,b)=>b.avg-a.avg).map(c=>c.name);}
@@ -328,7 +340,10 @@ const WG=WARDS.map(w=>GROUP_OF[w.county]||null);
 // Apply the register scenario and poll universe: ward voters, county registers,
 // weights, the fitted candidate field. Called at start and when either changes.
 function applyModelBase(){
-  const rm=S.registerMode||'current',pm=S.pollMode||'validated',pw=S.pollWindow||'3m';
+  const rm=S.registerMode||'current',pm=S.pollMode||'validated';
+  // An unavailable or methodology-held selection cannot enter the validated-only view.
+  if(isSinglePollInput(S.pollWindow)&&!pollInputOptions(pm==='all').some(p=>pollInputKey(p)===S.pollWindow))S.pollWindow='3m';
+  const pw=S.pollWindow||'3m';
   refreshCandidateEstimates(pw);
   const sc=new Map(CO.map(c=>[c.name,c.registered2022?countyRegister(c,rm)/c.registered2022:1]));
   // each county's scenario total is shared over its wards by 2022 register, with
@@ -355,12 +370,15 @@ function applyModelBase(){
   CANDIDATES.forEach(c=>{
     c.avg=pm==='all'?c.avgAll:c.avgVal;
     c.pollActive=pm==='all'?c.pollAll:c.poll;
+    // Individual-poll sensitivity keeps the existing recent pooled uncertainty;
+    // it is a model assumption, not a sampling-error claim for the selected poll.
     c.me=POLL_UNCERTAINTY[pwe==='all'?'history':'recent'][pm==='all'?'all':'validated'][c.name]??7.84;
   });
   WT=WARDS.map(w=>w.voters*w.toBase);WT_SUM=WT.reduce((a,b)=>a+b,0);
   CAND=buildCand();
   const wn=$('#pollWindowNote');
   if(wn){wn.hidden=pwe===pw;wn.textContent=pwe===pw?'':'No usable poll in the last three months for this source view, so candidate levels, their uncertainty and the undecided rate all use the full history.';}
+  syncPollInputUI();
   if(typeof _cfgCache!=='undefined')_cfgCache.clear();
 }
 // Share of each candidate's poll error that is their own (the rest is the common
@@ -1673,7 +1691,7 @@ function pollTrend(){
   const vals=ps.flatMap(x=>[x.b.inc,x.b.opp]),lo=Math.floor(Math.min(...vals)/5)*5-2,hi=Math.ceil(Math.max(...vals)/5)*5+2;
   const W=300,H=56,X=i=>(i/(ps.length-1)*W).toFixed(1),Y=v=>(H-(v-lo)/(hi-lo)*H).toFixed(1);
   const line=(k,c)=>`<polyline class="ln" style="stroke:${c}" points="${ps.map((x,i)=>X(i)+','+Y(x.b[k])).join(' ')}"/>`+
-    ps.map((x,i)=>{const on=pollActiveWeight(x.p,S.pollMode==='all')>0;return `<circle cx="${X(i)}" cy="${Y(x.b[k])}" r="3" class="${on?'':'held'}" style="${on?'fill':'stroke'}:${c}"><title>${mapEsc(x.p.pollster)} ${x.p.date}: ${x.b[k].toFixed(0)}%${on?'':' (not in the current average)'}</title></circle>`;}).join('');
+    ps.map((x,i)=>{const on=pollActiveWeight(x.p,S.pollMode==='all')>0;return `<circle cx="${X(i)}" cy="${Y(x.b[k])}" r="3" class="${on?'':'held'}" style="${on?'fill':'stroke'}:${c}"><title>${mapEsc(x.p.pollster)} ${x.p.date}: ${x.b[k].toFixed(0)}%${on?'':' (not in the current polling input)'}</title></circle>`;}).join('');
   const f=ps[0].b,l=ps[ps.length-1].b;
   return `<div class="poll-trend"><span class="eyebrow">Trend</span>
     <svg viewBox="-4 -4 ${W+8} ${H+8}" role="img" aria-label="Across ${ps.length} polls ${mapEsc(S.cfg.teams[0])} went from ${f.inc.toFixed(0)}% to ${l.inc.toFixed(0)}% and ${mapEsc(S.cfg.teams[1]||'team B')} from ${f.opp.toFixed(0)}% to ${l.opp.toFixed(0)}%">${line('opp','var(--team-b)')}${line('inc','var(--team-a)')}</svg></div>`;
@@ -1723,16 +1741,16 @@ function rIntel(){
     <div class="u-meta u-lh-snug">${r.e}</div>
   </div>`).join('');
 
-  $('#methNotes').innerHTML=`<strong>How it works</strong><br>Each poll is first turned into shares of its decided respondents; a candidate a poll does not list shares that poll's "other" figure. The shares are averaged over the selected window, weighted by recency, sample size and pollster quality (all published polls by default; "Validated polls only" drops the polls that have not published their method). Each candidate's level is then spread across Kenya's 1,450 IEBC wards, weighted by each ward's 2022 register (IEBC Gazette Notice 7290) and its constituency's 2022 turnout, using the candidate's home regions and each constituency's 2022 presidential result (IEBC Forms 34B). Teams add up their members' support, minus supporters who don't follow; those who leave cross to the rival team by candidate-by-region priors, and the rest go where the "Where do supporters who leave go?" setting sends them (by default to third parties up to each one's local support, then to staying home). The protest-vote slider is the only share that goes to no modelled candidate; it counts as votes for candidates outside the model. On its own, every control labelled in points moves its side by exactly that many points wherever the votes exist to move; combined, they apply in order (team A, team B, third force, protest), each to the shares the last one left. Young voters back team A less than older voters, which matters when youth turnout changes. Registered voters follow the selected register scenario. The model then runs the election up to 5,000 times with random polling error: the national error matches how far Kenya's final polls missed in 2013–2022, widened for the time left before election day. An outright win needs over 50% nationally and 25% in 24 counties; otherwise the top two go to a run-off, won by most votes, in which each eliminated contestant's voters split by candidate-by-region priors (weighted by each member's local support), with one shock per contestant in each simulation that leaves every region's average at its prior. This is a scenario tool, not a forecast.`;
+  $('#methNotes').innerHTML=`<strong>How it works</strong><br>Each poll is first turned into shares of its decided respondents; a candidate a poll does not list shares that poll's "other" figure. The shares are either taken from one explicitly selected individual poll, or averaged over the selected window, weighted by recency, sample size and pollster quality (all published polls by default; "Validated polls only" drops the polls that have not published their method). Each candidate's level is then spread across Kenya's 1,450 IEBC wards, weighted by each ward's 2022 register (IEBC Gazette Notice 7290) and its constituency's 2022 turnout, using the candidate's home regions and each constituency's 2022 presidential result (IEBC Forms 34B). Teams add up their members' support, minus supporters who don't follow; those who leave cross to the rival team by candidate-by-region priors, and the rest go where the "Where do supporters who leave go?" setting sends them (by default to third parties up to each one's local support, then to staying home). The protest-vote slider is the only share that goes to no modelled candidate; it counts as votes for candidates outside the model. On its own, every control labelled in points moves its side by exactly that many points wherever the votes exist to move; combined, they apply in order (team A, team B, third force, protest), each to the shares the last one left. Young voters back team A less than older voters, which matters when youth turnout changes. Registered voters follow the selected register scenario. The model then runs the election up to 5,000 times with random polling error: the national error matches how far Kenya's final polls missed in 2013–2022, widened for the time left before election day. An outright win needs over 50% nationally and 25% in 24 counties; otherwise the top two go to a run-off, won by most votes, in which each eliminated contestant's voters split by candidate-by-region priors (weighted by each member's local support), with one shock per contestant in each simulation that leaves every region's average at its prior. This is a scenario tool, not a forecast.`;
 
   // small multiples: one bar per poll, split by the current teams
   const sm=$('#pollsSM');
   const inAll=S.pollMode==='all';
   if(sm)sm.innerHTML=POLLS.map(p=>{const b=pollTeams(p),w=pollActiveWeight(p,inAll);return `<div class="psm-r${w>0?'':' held'}">
-    <span class="psm-l"><b>${mapEsc(p.pollster)}</b><span>${p.date} · ${w>0?`${pct(w,0)} weight`:'not in average'}${p.eligible?'':' · unverified'}</span></span>
+    <span class="psm-l"><b>${mapEsc(p.pollster)}</b><span>${p.date} · ${w>0?`${pct(w,0)} weight`:'not in input'}${p.eligible?'':' · unverified'}</span></span>
     <span class="psm-bar" role="img" aria-label="${mapEsc(S.cfg.teams[0])} ${b.inc.toFixed(0)}%, ${mapEsc(S.cfg.teams[1]||'B')} ${b.opp.toFixed(0)}%, others ${b.tf.toFixed(0)}%">
       <i style="width:${b.inc}%;background:var(--team-a)"></i><i style="width:${b.opp}%;background:var(--team-b)"></i><i style="width:${b.tf}%;background:var(--line-2)"></i></span>
-    <span class="psm-v"><b class="c-team-a">${b.inc.toFixed(0)}</b> · <b class="c-team-b">${b.opp.toFixed(0)}</b></span></div>`;}).join('')+pollTrend()+`<p class="hint mt8">Shares of decided respondents, as the model uses them (a name a poll does not list shares its "other" figure). Each row shows its weight in the current average; polls with unverified methods ("unverified") count only in the all-published view. Orange = ${mapEsc(S.cfg.teams[0])}, blue = ${mapEsc(S.cfg.teams[1]||'team B')}, grey = everyone else. Change the teams and these bars regroup.</p>`;
+    <span class="psm-v"><b class="c-team-a">${b.inc.toFixed(0)}</b> · <b class="c-team-b">${b.opp.toFixed(0)}</b></span></div>`;}).join('')+pollTrend()+`<p class="hint mt8">Shares of decided respondents, as the model uses them (a name a poll does not list shares its "other" figure). Each row shows its weight in the current scenario polling input; a selected individual poll has 100% weight; polls with unverified methods ("unverified") count only in the all-published view. Orange = ${mapEsc(S.cfg.teams[0])}, blue = ${mapEsc(S.cfg.teams[1]||'team B')}, grey = everyone else. Change the teams and these bars regroup.</p>`;
   const pt=$('#pollsTbl');
   if(pt)pt.innerHTML=`<thead><tr><th>Released</th><th>Pollster</th><th>${mapEsc(S.cfg.teams[0])}</th><th>${mapEsc(S.cfg.teams[1]||'Team B')}</th><th>Others</th><th>Weight now</th><th>Top names</th></tr></thead><tbody>${POLLS.map(p=>{const b=pollTeams(p),w=pollActiveWeight(p,inAll);const top=Object.entries(p.r).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([n,v])=>`${mapEsc(n.split(' ').pop())} ${v}`).join(' · ');
     return `<tr><td>${p.date}</td><td><a href="${p.url}" target="_blank" rel="noopener">${mapEsc(p.pollster)}</a>${p.eligible?'':' <span class="b b-m" title="Methodology not disclosed or not yet verified: counted in the all-published view only">method unverified</span>'}</td><td class="c-team-a">${b.inc.toFixed(1)}%</td><td class="c-team-b">${b.opp.toFixed(1)}%</td><td class="c-others">${b.tf.toFixed(1)}%</td><td class="r u-mono12">${w>0?pct(w,1):'—'}</td><td class="u-wrap">${top}</td></tr>`;}).join('')}</tbody>`;
@@ -1798,8 +1816,8 @@ function csvRows(kind,r=S.res){
     (S.tip||[]).forEach(t=>rows.push([t.name,t.cl,pct(t.i),pct(t.ig),t.vn,pct(t.o),pct(t.t),t.dq]));
   }
   if(kind!=='results2022'&&rows.length){
-    rows[0].push('PollWindow','PollSources','RegisterScenario','HypotheticalEvents');
-    for(const row of rows.slice(1))row.push(pollWindowUsed()===S.pollWindow?S.pollWindow:S.pollWindow+' (fell back to all)',S.pollMode,S.registerMode,S.live?'on':'off');
+    rows[0].push('PollWindow','PollSources','RegisterScenario','HypotheticalEvents','PollingInput');
+    for(const row of rows.slice(1))row.push(pollWindowUsed()===S.pollWindow?S.pollWindow:S.pollWindow+' (fell back to all)',S.pollMode,S.registerMode,S.live?'on':'off',pollWindowLabel());
   }
   return rows;
 }
@@ -1953,7 +1971,7 @@ function openVwTab(tab){
   if(tab==='report'){renderExecutiveReport();}
 }
 function currentScenarioSettings(){
-  return {mode:S.mcMode,iterations:ITERS,seed:S.seed,viewMode:S.viewMode,theme:S.theme,pollMode:S.pollMode,pollWindow:S.pollWindow,pollWindowUsed:pollWindowUsed(),registerMode:S.registerMode,pollBias:S.pollBias,protestVote:S.tf,incSwing:S.si,oppSwing:S.so,youthSurge:S.ys,youthPreferenceGap:S.yg,undecidedBreak:S.ub,undecidedOthers:S.uo,undecidedTurnout:S.ua,regionalTurnout:{...S.rt},followThrough:S.cfg.follow,offTicketFollow:S.cfg.offFollow,leak:{...S.cfg.leak},tickets:JSON.parse(JSON.stringify(S.cfg.tickets||[])),configuration:JSON.parse(JSON.stringify(S.cfg)),testEvents:S.live,activeEvents:JSON.parse(JSON.stringify(S.shocks)),teams:S.cfg.teams.map((t,i)=>`${t}: ${CAND.names.filter(n=>S.cfg.assign[n]===i).join(', ')||'nobody'}`).join(' · '),riftValley:S.reg.uda};
+  return {mode:S.mcMode,iterations:ITERS,seed:S.seed,viewMode:S.viewMode,theme:S.theme,pollMode:S.pollMode,pollWindow:S.pollWindow,pollWindowUsed:pollWindowUsed(),pollingInput:pollWindowLabel(),individualPoll:((p)=>p?{id:pollInputKey(p),pollster:p.pollster,date:p.date,url:p.url,eligible:p.eligible}:null)(selectedPoll(pollWindowUsed())),registerMode:S.registerMode,pollBias:S.pollBias,protestVote:S.tf,incSwing:S.si,oppSwing:S.so,youthSurge:S.ys,youthPreferenceGap:S.yg,undecidedBreak:S.ub,undecidedOthers:S.uo,undecidedTurnout:S.ua,regionalTurnout:{...S.rt},followThrough:S.cfg.follow,offTicketFollow:S.cfg.offFollow,leak:{...S.cfg.leak},tickets:JSON.parse(JSON.stringify(S.cfg.tickets||[])),configuration:JSON.parse(JSON.stringify(S.cfg)),testEvents:S.live,activeEvents:JSON.parse(JSON.stringify(S.shocks)),teams:S.cfg.teams.map((t,i)=>`${t}: ${CAND.names.filter(n=>S.cfg.assign[n]===i).join(', ')||'nobody'}`).join(' · '),riftValley:S.reg.uda};
 }
 function qaStatusClass(status){return status==='PASS'?'qa-pass':status==='FAIL'?'qa-fail':'qa-warn';}
 function technicalEngineQA(){
@@ -2145,7 +2163,7 @@ function renderExecutiveReport(){
         <div><dt>Test events</dt><dd>${S.live?'Enabled: hypothetical sandbox':'Off: central scenario'}</dd></div>
         <div><dt>Simulation</dt><dd>${mapEsc(settings.mode)} · ${N.format(settings.iterations)} runs · seed ${mapEsc(settings.seed)}</dd></div>
       </dl>
-      <p class="rd-fine">Percentages are shares of simulations of this line-up with these assumptions, not the chance that this line-up forms. Candidate levels are weighted averages of each poll's shares of decided respondents in the selected polling window and source view. Supporters who leave a ticket for someone else go where the selected route sends them; the protest vote counts for candidates outside the model and splits evenly in a run-off. In a run-off, everyone else's voters follow their candidates' assumed loyalties. Running-mate pulls outside the polls, follow-through, loyalties, the youth gap and the leak split are assumptions. Constituency estimates are anchored to constituency-level 2022 presidential results; ward estimates inherit their constituency political baseline and are not independent ward forecasts. Not externally validated. For civic, academic, journalistic and analytical use only; not for voter suppression, deceptive persuasion, intimidation, unofficial result claims or microtargeting.</p>
+      <p class="rd-fine">Percentages are shares of simulations of this line-up with these assumptions, not the chance that this line-up forms. Candidate levels use the selected individual poll or weighted averages of each poll's shares of decided respondents in the selected polling window and source view. For an individual poll, pooled model uncertainty is retained as a sensitivity assumption rather than interpreted as its margin of error. Supporters who leave a ticket for someone else go where the selected route sends them; the protest vote counts for candidates outside the model and splits evenly in a run-off. In a run-off, everyone else's voters follow their candidates' assumed loyalties. Running-mate pulls outside the polls, follow-through, loyalties, the youth gap and the leak split are assumptions. Constituency estimates are anchored to constituency-level 2022 presidential results; ward estimates inherit their constituency political baseline and are not independent ward forecasts. Not externally validated. For civic, academic, journalistic and analytical use only; not for voter suppression, deceptive persuasion, intimidation, unofficial result claims or microtargeting.</p>
     </article>
     <div class="analyst-only rd-grid2">
       <article class="rd-tile"><header class="rd-th"><h4>Model checks</h4></header>${reportTable(qa.checks,[['Check',q=>q[0]],['Status',q=>q[1]?'<span class="qa-pass">Pass</span>':'<span class="qa-warn">Check</span>'],['Detail',q=>q[2]]])}</article>
@@ -2281,7 +2299,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   // evidence settings: register scenario and poll universe rebuild the candidate field
   $('#registerModeSelect')?.addEventListener('change',e=>{S.registerMode=e.target.value||'current';applyModelBase();renderAll();rShockLog();});
   $('#pollModeSelect')?.addEventListener('change',e=>{S.pollMode=e.target.value||'validated';applyModelBase();renderTeams();renderAll();rShockLog();});
-  $('#pollWindowSelect')?.addEventListener('change',e=>{S.pollWindow=e.target.value||'3m';applyModelBase();renderTeams();renderAll();rShockLog();});
+  for(const id of ['pollWindowSelect','pollScenarioSelect'])$('#'+id)?.addEventListener('change',e=>{S.pollWindow=e.target.value||'3m';applyModelBase();renderTeams();renderAll();rShockLog();});
   $('#pollBiasSelect')?.addEventListener('change',e=>{S.pollBias=e.target.value==='on';_cfgCache.clear();renderAll();rShockLog();});
 
 

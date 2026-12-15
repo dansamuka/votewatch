@@ -102,3 +102,10 @@ overrides })`, combining `main`'s fixed clock with this branch's fixture overrid
 mate in the default and related presets. Only cases built on those line-ups move
 (national shares by up to 4.7 points in the random settings that use them); the
 snapshot is regenerated. No engine logic changed.
+
+## Eighth main merge: dated individual poll inputs (15 Dec 2026)
+
+`main` (ad0be59) added dated individual poll inputs and synced new polls, changing the
+structure of `data/context.js` again (`isSinglePollInput` and related helpers). The
+fixture moves to `main`'s copy at ad0be59 and the snapshot is regenerated. No engine
+logic changed on this branch.

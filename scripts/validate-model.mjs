@@ -129,7 +129,16 @@ near(sumBy(V.WARDS.map((w, i) => [w, i]), ([w, i]) => w.voters * V.WU[i]) / regT
 // ── polling window fallback: with no usable poll in the last three months, levels,
 // their uncertainty and the undecided rate all use the full history together
 {
-  const at = '2027-03-03T09:00:00Z', F = loadModel([], { now: at }), H = loadModel([], { now: at });
+  // Anchor the empty-window fixture to the newest ledger date, not a fixed
+  // calendar date that eventually overlaps new polls. The first day four
+  // months later guarantees the three-month cutoff is after every poll.
+  const latest = V.POLLS.map(p => p.date).sort().at(-1);
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(latest), 'fallback fixture has a dated poll ledger');
+  const future = new Date(latest + 'T09:00:00Z');
+  future.setUTCDate(1);
+  future.setUTCMonth(future.getUTCMonth() + 4);
+  const at = future.toISOString(), F = loadModel([], { now: at }), H = loadModel([], { now: at });
+  ok(F.POLLS.every(p => !F.pollWithinWindow(p, '3m', new Date(at))), 'fallback fixture has no poll in the three-month window');
   for (const mode of ['validated', 'all']) {
     F.S.pollMode = mode; F.S.pollWindow = '3m'; F.applyModelBase();
     H.S.pollMode = mode; H.S.pollWindow = 'all'; H.applyModelBase();
@@ -153,6 +162,32 @@ for (const mode of ['validated', 'all']) {
   });
 }
 V.S.pollMode = V.DEFAULTS.pollMode; V.applyModelBase();
+
+// ── individual poll input: source identity, exclusive weight and response values
+{
+  const available=V.pollInputOptions(true);
+  ok(available.length>=2,'at least two individual poll options are available');
+  const picks=available.slice(0,6);
+  for(const p of picks){
+    const key=V.pollInputKey(p);V.S.pollMode='all';V.S.pollWindow=key;V.applyModelBase();
+    ok(V.pollWindowUsed()===key&&V.selectedPoll(key)===p,'individual input preserves exact poll identity: '+p.date);
+    ok(V.POLLS.every(q=>V.pollActiveWeight(q,true)===(q===p?1:0)),'individual input has exactly one active poll: '+p.date);
+    const shares=V.pollDecidedShares(p);
+    for(const c of V.CANDIDATES){
+      near(c.avg,shares[c.name],0.001,'individual decided share: '+p.date+' '+c.name);
+      ok(c.pollsAll===(Number.isFinite(p.r[c.name])?1:0),'individual reported observation count: '+p.date+' '+c.name);
+    }
+    near(V.UNDECIDED.national,Number.isFinite(p.undecided)?p.undecided/100:0.20,1e-12,'individual undecided share: '+p.date);
+    ok(V.currentScenarioSettings().individualPoll?.id===key,'individual poll provenance exported: '+p.date);
+    ok(V.pollWindowLabel().includes(p.pollster)&&V.pollWindowLabel().includes(p.date),'individual source labelled: '+p.date);
+    if(!p.eligible){
+      V.S.pollMode='validated';V.applyModelBase();
+      ok(V.S.pollWindow==='3m'&&!V.pollInputOptions(false).includes(p),'held individual poll cannot enter validated-only view');
+    }
+  }
+  V.S.pollMode=V.DEFAULTS.pollMode;V.S.pollWindow=V.DEFAULTS.pollWindow;V.applyModelBase();
+  ok(V.currentScenarioSettings().individualPoll===null,'weighted-average default restored');
+}
 
 // ── central default
 ok(V.DEFAULTS.pollMode === 'all' && V.DEFAULTS.registerMode === 'current' && Object.values(V.DEFAULTS.rt).every(x => x === 0),
@@ -243,7 +278,9 @@ V.setHorizon(1);
 const sds = {};
 for (const view of ['all', 'validated']) {
   V.S.pollMode = view; V.applyModelBase(); V.seedRng('ci-calibration|' + view);
-  const xs = []; for (let i = 0; i < 2000; i++) xs.push(tw(V.sim({}, true, false, false)));
+  // Use more seeded draws to reduce Monte Carlo standard-deviation sampling error.
+  // Keep the original 5% acceptance tolerance and independent validation seed.
+  const xs = []; for (let i = 0; i < 10000; i++) xs.push(tw(V.sim({}, true, false, false)));
   const mu = xs.reduce((a, b) => a + b, 0) / xs.length; sds[view] = Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / (xs.length - 1));
   near(sds[view], V.POLL_ERR.rms, 0.05 * V.POLL_ERR.rms, `${view} polls: simulated two-way error at the final-week horizon matches the historical poll error (${V.POLL_ERR.rms.toFixed(2)} pts)`);
 }
