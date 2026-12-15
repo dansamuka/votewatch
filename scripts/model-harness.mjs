@@ -29,7 +29,7 @@ export function loadModel(extraFiles = [], options = {}) {
     RT_REGIONS,RT_ZERO,DEFAULTS,RM_PICKS,ticketOf,offTicketKeep,setLive,activeScenarios,scenarioParams,csvRows,currentScenarioSettings,
     get CAND(){return CAND},get WT(){return WT},get ITERS(){return ITERS},
     get WU(){return WU},get NAT_SWING_SD(){return NAT_SWING_SD},get UB_SD(){return UB_SD},get ERR_SCALE(){return ERR_SCALE},get COUNTY_SD(){return COUNTY_SD},
-    get HORIZON(){return horizonFactor()},setHorizon:h=>{HORIZON_OVERRIDE=h;setErrorScale(ERR_SCALE);},daysToElection,pushShare,routeSummary,ROUTES,contestantToA,r2MeanShift,R2_LOGIT_SD,runoffPairShare,pollWindowUsed,pollWindowLabel,pollActiveWeight,pollTeams,POLL_WINDOW_USED,DEFECTOR_KEEP,defectorKeepShare,tipPts,rng,pollDecidedShares,pollWeight:_pollWeight,
+    get HORIZON(){return horizonFactor()},setHorizon:h=>{HORIZON_OVERRIDE=h;setErrorScale(ERR_SCALE);},daysToElection,pushShare,routeSummary,ROUTES,contestantToA,r2MeanShift,R2_LOGIT_SD,runoffPairShare,pollWindowUsed,pollWindowLabel,pollActiveWeight,pollTeams,POLL_WINDOW_USED,DEFECTOR_KEEP,defectorKeepShare,tipPts,rng,pollDecidedShares,pollWeight:_pollWeight,pollInputKey,pollInputOptions,selectedPoll,
     seedRng:s=>{RNG_SOURCE=mulberry32(seedHash(s));}};`, context);
   return context.__V;
 }

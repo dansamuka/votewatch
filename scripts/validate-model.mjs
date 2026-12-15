@@ -158,6 +158,32 @@ for (const mode of ['validated', 'all']) {
 }
 V.S.pollMode = V.DEFAULTS.pollMode; V.applyModelBase();
 
+// ── individual poll input: source identity, exclusive weight and response values
+{
+  const available=V.pollInputOptions(true);
+  ok(available.length>=2,'at least two individual poll options are available');
+  const picks=available.slice(0,6);
+  for(const p of picks){
+    const key=V.pollInputKey(p);V.S.pollMode='all';V.S.pollWindow=key;V.applyModelBase();
+    ok(V.pollWindowUsed()===key&&V.selectedPoll(key)===p,'individual input preserves exact poll identity: '+p.date);
+    ok(V.POLLS.every(q=>V.pollActiveWeight(q,true)===(q===p?1:0)),'individual input has exactly one active poll: '+p.date);
+    const shares=V.pollDecidedShares(p);
+    for(const c of V.CANDIDATES){
+      near(c.avg,shares[c.name],0.001,'individual decided share: '+p.date+' '+c.name);
+      ok(c.pollsAll===(Number.isFinite(p.r[c.name])?1:0),'individual reported observation count: '+p.date+' '+c.name);
+    }
+    near(V.UNDECIDED.national,Number.isFinite(p.undecided)?p.undecided/100:0.20,1e-12,'individual undecided share: '+p.date);
+    ok(V.currentScenarioSettings().individualPoll?.id===key,'individual poll provenance exported: '+p.date);
+    ok(V.pollWindowLabel().includes(p.pollster)&&V.pollWindowLabel().includes(p.date),'individual source labelled: '+p.date);
+    if(!p.eligible){
+      V.S.pollMode='validated';V.applyModelBase();
+      ok(V.S.pollWindow==='3m'&&!V.pollInputOptions(false).includes(p),'held individual poll cannot enter validated-only view');
+    }
+  }
+  V.S.pollMode=V.DEFAULTS.pollMode;V.S.pollWindow=V.DEFAULTS.pollWindow;V.applyModelBase();
+  ok(V.currentScenarioSettings().individualPoll===null,'weighted-average default restored');
+}
+
 // ── central default
 ok(V.DEFAULTS.pollMode === 'all' && V.DEFAULTS.registerMode === 'current' && Object.values(V.DEFAULTS.rt).every(x => x === 0),
   'documented defaults: all published polls, the current register proxy, no regional turnout changes');

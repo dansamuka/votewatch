@@ -120,14 +120,23 @@ function pollWindowStart(asOf=pollAsOf()){
   const last=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
   start.setUTCDate(Math.min(day,last));return start;
 }
+// Individual poll selection uses an explicit stable record key, never a pollster-wide blend.
+function pollInputKey(p){return 'poll:'+(p.uid||[p.date,p.pollster,p.url||''].join('|'));}
+function isSinglePollInput(window){return typeof window==='string'&&window.startsWith('poll:');}
+function selectedPoll(window){return isSinglePollInput(window)?POLLS.find(p=>pollInputKey(p)===window)||null:null;}
+function pollInputOptions(includeHeld=true,asOf=pollAsOf()){
+  return POLLS.filter(p=>(includeHeld||p.eligible)&&pollWithinWindow(p,'all',asOf)&&pollDecidedShares(p))
+    .sort((a,b)=>b.date.localeCompare(a.date)||a.pollster.localeCompare(b.pollster));
+}
 function pollWithinWindow(p,window='3m',asOf=pollAsOf()){
   const dt=new Date(p.date+'T00:00:00Z');
-  return Number.isFinite(+dt)&&dt<=asOf&&(window==='all'||dt>=pollWindowStart(asOf));
+  return Number.isFinite(+dt)&&dt<=asOf&&(isSinglePollInput(window)?pollInputKey(p)===window:window==='all'||dt>=pollWindowStart(asOf));
 }
 function _pollWeight(p,includeHeld=false,window='3m'){
   if(!p.eligible&&!includeHeld)return 0;
   const asOf=pollAsOf(),dt=new Date(p.date+'T00:00:00Z');
   if(!pollWithinWindow(p,window,asOf))return 0;
+  if(isSinglePollInput(window))return 1;
   const days=Math.max(0,(asOf-dt)/86400000),rec=Math.exp(-days/180);
   const sample=p.n?Math.min(1.20,Math.max(0.55,Math.sqrt(p.n/2000))):0.60;
   const q=POLLSTER_QUALITY[p.pollster]??0.65;
@@ -175,7 +184,8 @@ function pollActiveWeight(p,includeHeld=false){
 }
 function refreshCandidateEstimates(window='3m'){
   const has=held=>POLLS.some(p=>_pollWeight(p,held,window)>0&&pollDecidedShares(p));
-  POLL_WINDOW_USED.validated=has(false)?window:'all';POLL_WINDOW_USED.all=has(true)?window:'all';
+  // An explicit poll is never silently blended with historical records in either view.
+  POLL_WINDOW_USED.validated=isSinglePollInput(window)||has(false)?window:'all';POLL_WINDOW_USED.all=isSinglePollInput(window)||has(true)?window:'all';
   CANDIDATES.forEach(c=>{
     const v=candidatePollEstimate(c.name,false,POLL_WINDOW_USED.validated),a=candidatePollEstimate(c.name,true,POLL_WINDOW_USED.all);
     Object.assign(c,{avgVal:+v.avg.toFixed(3),avgAll:+a.avg.toFixed(3),polls:v.polls,pollsAll:a.polls,
