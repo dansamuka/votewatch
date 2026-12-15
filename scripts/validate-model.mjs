@@ -124,7 +124,16 @@ near(sumBy(V.WARDS.map((w, i) => [w, i]), ([w, i]) => w.voters * V.WU[i]) / regT
 // ── polling window fallback: with no usable poll in the last three months, levels,
 // their uncertainty and the undecided rate all use the full history together
 {
-  const at = '2027-03-03T09:00:00Z', F = loadModel([], { now: at }), H = loadModel([], { now: at });
+  // Anchor the empty-window fixture to the newest ledger date, not a fixed
+  // calendar date that eventually overlaps new polls. The first day four
+  // months later guarantees the three-month cutoff is after every poll.
+  const latest = V.POLLS.map(p => p.date).sort().at(-1);
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(latest), 'fallback fixture has a dated poll ledger');
+  const future = new Date(latest + 'T09:00:00Z');
+  future.setUTCDate(1);
+  future.setUTCMonth(future.getUTCMonth() + 4);
+  const at = future.toISOString(), F = loadModel([], { now: at }), H = loadModel([], { now: at });
+  ok(F.POLLS.every(p => !F.pollWithinWindow(p, '3m', new Date(at))), 'fallback fixture has no poll in the three-month window');
   for (const mode of ['validated', 'all']) {
     F.S.pollMode = mode; F.S.pollWindow = '3m'; F.applyModelBase();
     H.S.pollMode = mode; H.S.pollWindow = 'all'; H.applyModelBase();

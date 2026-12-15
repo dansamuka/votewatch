@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/sync-polls.mjs'
+      - 'scripts/validate-model.mjs'
+      - 'scripts/model-harness.mjs'
+      - 'scripts/test-poll-sync.mjs'
       - '.github/workflows/sync-polls.yml'
   repository_dispatch:
     types: [election-engine-polls-updated]
