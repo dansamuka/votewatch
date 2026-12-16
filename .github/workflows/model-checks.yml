@@ -1,0 +1,19 @@
+name: Model checks
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/test-poll-sync.mjs
+      - run: node scripts/validate-model.mjs
+      - run: node scripts/golden-master.mjs
+      - run: node scripts/audit-controls.mjs
+      - run: node scripts/build.mjs

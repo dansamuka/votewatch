@@ -5,10 +5,9 @@ CO.forEach(c=>{c.cluster=REGION[c.cluster]||c.cluster;});
 WD.forEach(w=>{w.cl=REGION[w.cl]||w.cl;});
 const WARDS=WD.map(w=>({id:w.id,county:w.co,constituency:w.cs,ward:w.w,
   voters:w.v,v22:w.v22??w.v,toBase:w.tb,bi:w.bi,bo:w.bo,cl:w.cl,dq:w.dq,vl:w.vl,yr:w.yr,dn:w.dn}));
-// Register scenarios (from vote2watch v8): 2022 certified; current proxy (2022 +
-// 2.94m new registrations by 20 Aug 2026, shared by IEBC's April county split);
-// IEBC's ~28.5m 2027 planning target. Wards scale with their 2022 register.
-const REGISTER_MODES={base:{k:'registered2022',l:'2022 certified register'},current:{k:'currentEnrolmentProxyAug2026',l:'Gross-additions proxy (Aug 2026; removals not netted)'},target:{k:'target2027',l:'IEBC 2027 planning target (not a register)'}};
+// Register scenarios: 2022 certified; August historical proxy; December IEBC interim
+// county register (default); 2027 planning target. Wards scale with their 2022 register.
+const REGISTER_MODES={base:{k:'registered2022',l:'2022 certified register'},august:{k:'currentEnrolmentProxyAug2026',l:'Historical gross-additions proxy (Aug 2026; removals not netted)'},current:{k:'registeredDec2026',l:'IEBC interim register (8 Dec 2026)'},target:{k:'target2027',l:'IEBC 2027 target scenario (not a register)'}};
 function countyRegister(c,mode){const k=(REGISTER_MODES[mode]||REGISTER_MODES.current).k;return Number(c&&c[k])||Number(c&&c.registered2022)||0;}
 let REG_TOTAL=0,WT=[],WT_SUM=0,WU=[];
 const CM=new Map(CO.map(c=>[c.name,c]));
@@ -970,7 +969,7 @@ const LEVERS=[
   {s:'red',t:'Sifuna joins or stays out',d:'Linda Mwananchi endorsed Sifuna in September; its party is due in October.',i:'Sifuna on team B, on his own team, or Solo'},
   {s:'red',t:'Ruto–ODM pact survives the zoning row',d:'ODM wants Nyanza, parts of Western and the Coast zoned for its candidates.',i:'Oburu (and Orengo) on Ruto\'s side or not'},
   {s:'amb',t:'Mt Kenya realignment',d:'Gachagua and Kindiki compete for the region Ruto won in 2022.',i:'Gachagua\'s team choice and the swing sliders'},
-  {s:'amb',t:'New-voter registration',d:'IEBC registered 2.94 million new voters by 20 Aug 2026 and plans for about 28.5 million in 2027.',i:'Voter register (Evidence) and youth turnout'},
+  {s:'amb',t:'New-voter registration',d:'IEBC reports 25,442,749 voters nationally as at 8 Dec 2026 (25,425,975 across the 47 county rows) and a national target of 28,420,458.',i:'Voter register (Evidence) and youth turnout'},
   {s:'grn',t:'Cost of living and protests',d:'Fuel, tax and Gen-Z protest cycles drive the urban and youth vote.',i:'Swing to team B, protest vote'},
   {s:'grn',t:'New national polls',d:'Candidate averages update when the polling data does.',i:'Teams panel percentages'}
 ];

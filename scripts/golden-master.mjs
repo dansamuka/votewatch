@@ -48,7 +48,7 @@ function snapMC(params, n) {
 const out = { det: {}, mc: {} };
 const presets = V.SCENS.map(sc => [sc.id, { ...sc.p, cfg: sc.cfg }]);
 for (const [id, p] of presets) out.det['preset:' + id] = snapDet(p);
-for (const mode of ['base', 'current']) {
+for (const mode of ['base', 'august', 'current']) {
   V.S.registerMode = mode; V.applyModelBase();
   out.det['register:' + mode] = snapDet({});
 }

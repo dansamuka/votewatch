@@ -67,8 +67,8 @@ Live: https://dansamuka.github.io/votewatch/
    Eugene Wamalwa and Jeremiah Kioni have no published presidential polling,
    so they are not separate entries in the model.
    **How the model treats polls and voters** (details in `docs/AUDIT.md`):
-   - **Evidence** (sidebar): the voter register (the current 25.04m proxy by
-     default, IEBC's 28.5m target scenario, or the 2022 certified register),
+   - **Evidence** (sidebar): the voter register (the December 25.43m interim county register by
+     default, the August 25.04m historical proxy, the 28.40m county target scenario, or the 2022 certified register),
      the polls (all published by default, or validated only) and past poll bias
      (off by default; on adds the +4.2-point average miss of the final polls in
      2013–2022 to team A's two-way share). Presets follow these settings. If
@@ -256,9 +256,7 @@ node scripts/build-wards.mjs <path-to-kenya-data-atlas>
   boundaries).
 - **Registered voters:** 2022 figures per ward from IEBC Gazette Notice 7290
   (total 22,102,532), scaled in the app to the selected register scenario by
-  county: the current proxy adds IEBC's 2,936,516 new registrations to 20 Aug
-  2026, shared out by the 2,345,476 county figures of the April 2026 enhanced
-  registration drive. 1,440 wards come straight
+  county: the default uses the [IEBC interim register as at 8 December 2026](https://www.iebc.or.ke/uploads/resources/5b068272ae82138e.pdf) (published 15 December). Its 47 county rows total 25,425,975; the reported national total is 25,442,749. The 16,774 difference is not allocated to counties. The August proxy is retained for comparison; the target scenario allocates the remaining 2,977,709 national additions proportionally to December county totals, using largest-remainder rounding (28,403,684 modelled county voters; 28,420,458 national target). Current ward numbers remain estimates. 1,440 wards come straight
   from the gazette; the 10 Mandera East and Lafey wards are on a boundary hold
   in the atlas and share their constituency's official total equally.
 - **Turnout:** each constituency's own 2022 presidential turnout: the Form 34B

@@ -58,8 +58,9 @@ rate to convert ballots cast into valid votes.
 | Scenario | Total | Status |
 |---|---|---|
 | 2022 certified | 22,102,532 | Gazetted (*validated*) |
-| Gross-additions proxy, Aug 2026 | 25,039,048 | 2022 register + 2,936,516 gross new registrations, allocated by IEBC's April 2026 county figures. **Removals since 2022 (deaths, transfers) are not netted out**, so it overstates the register. Not gazetted |
-| IEBC 2027 planning target | 28,500,000 | A target, not a register |
+| IEBC interim register, 8 Dec 2026 (default) | 25,425,975 in the 47 counties | Published 15 Dec 2026. IEBC's national total is 25,442,749; the 16,774 not assigned to a county are presumably out-of-county registrations (diaspora, prisons), which no county's 25% test includes |
+| Gross-additions proxy, Aug 2026 (historical) | 25,039,048 | 2022 register + 2,936,516 gross new registrations, allocated by IEBC's April 2026 county figures. **Removals since 2022 (deaths, transfers) are not netted out**, so it overstates the register. Not gazetted |
+| 2027 county target scenario | 28,403,684 in the 47 counties (IEBC national target 28,420,458) | A target, not a register (*validated* totals) |
 
 ## History
 

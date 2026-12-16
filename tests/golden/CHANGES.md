@@ -109,3 +109,12 @@ snapshot is regenerated. No engine logic changed.
 structure of `data/context.js` again (`isSinglePollInput` and related helpers). The
 fixture moves to `main`'s copy at ad0be59 and the snapshot is regenerated. No engine
 logic changed on this branch.
+
+## Ninth main merge: IEBC December 2026 interim register (16 Dec 2026)
+
+`main` (40a93a3) made IEBC's interim register of 8 Dec 2026 (25,425,975 across the 47
+counties) the default, kept the August gross-additions proxy as `august`, and revised the
+county target to 28,403,684. The golden master reads live county data, so vote counts
+scale with the new registers and shares move by at most 0.6 points. The register cases
+now cover `base`, `august` and `current` (30 deterministic cases). No engine logic
+changed on this branch.
