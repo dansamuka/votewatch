@@ -14,5 +14,6 @@ jobs:
           node-version: '22'
       - run: node scripts/test-poll-sync.mjs
       - run: node scripts/validate-model.mjs
+      - run: node scripts/golden-master.mjs
       - run: node scripts/audit-controls.mjs
       - run: node scripts/build.mjs
