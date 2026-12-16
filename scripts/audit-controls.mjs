@@ -53,9 +53,9 @@ test('Screenshot regression: moving the last tiny outsider does not transfer the
   check(Math.abs(joined.nat.i-solo.nat.i)<0.005,'moving a tiny outsider changes team A by under half a point');
 });
 
-for(const window of ['3m','all'])for(const source of ['validated','all'])for(const register of ['base','current','target'])test(`Evidence/register combination ${window}/${source}/${register}`,()=>{
+for(const window of ['3m','all'])for(const source of ['validated','all'])for(const register of ['base','august','current','target'])test(`Evidence/register combination ${window}/${source}/${register}`,()=>{
   Object.assign(V.S,{pollWindow:window,pollMode:source,registerMode:register});V.applyModelBase();physical(V.sim({},false,false,true));
-  const sum=V.WARDS.reduce((s,w)=>s+w.voters,0),expected={base:22102532,current:25039048,target:28500000}[register];
+  const sum=V.WARDS.reduce((s,w)=>s+w.voters,0),expected={base:22102532,august:25039048,current:25425975,target:28403684}[register];
   near(sum,expected,0,'register scenario reconciles');
   const wt=V.WT.reduce((s,w)=>s+w,0);
   V.CANDIDATES.forEach((c,i)=>near(V.CAND.share[i].reduce((s,p,j)=>s+p*V.WT[j],0)/wt,V.CAND.target[i],0.0002,c.name+': fitted national poll target'));

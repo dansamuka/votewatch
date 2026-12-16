@@ -30,11 +30,15 @@ ok(sumBy(V.WD, w => w.v22) === 22102532, '2022 ward register reconciles to 22,10
 const wc = {}; V.WARDS.forEach(w => wc[w.county] = (wc[w.county] || 0) + 1);
 V.CO.forEach(c => ok(wc[c.name] === c.wards, 'ward count for ' + c.name));
 ok(sumBy(V.CO, c => c.registered2022) === 22102532, 'county 2022 registers sum to 22,102,532');
-ok(sumBy(V.CO, c => c.currentEnrolmentProxyAug2026) === 25039048, 'current register proxy totals 25,039,048');
-ok(sumBy(V.CO, c => c.target2027) === 28500000, 'IEBC 2027 target scenario totals 28,500,000');
+ok(sumBy(V.CO, c => c.currentEnrolmentProxyAug2026) === 25039048, 'historical August register proxy totals 25,039,048');
+const decCounty = [725361,374830,680264,161821,95087,211779,240140,235752,240301,193818,102667,852731,256244,369883,613511,781256,540033,397599,524690,417359,690161,1428120,305088,276324,125876,471121,609530,267099,504416,343687,294471,1177981,474813,520673,526100,486983,970941,350530,756576,474344,610981,707862,663346,577310,739624,366671,2690221];
+ok(V.CO.every(c => c.registeredDec2026 === decCounty[c.code-1]), 'all 47 county values match IEBC 8 Dec 2026 annex');
+ok(sumBy(V.CO, c => c.registeredDec2026) === 25425975, 'December county register totals 25,425,975');
+ok(V.REGISTER_META.interimNationalTotal === 25442749 && V.REGISTER_META.interimUnallocated === 16774 && V.REGISTER_META.interimCountyTotal + V.REGISTER_META.interimUnallocated === V.REGISTER_META.interimNationalTotal, 'December national/county gap explicitly reconciles');
+ok(sumBy(V.CO, c => c.target2027) === 28403684 && V.REGISTER_META.iebc2027Target === 28420458 && V.CO.every(c => c.target2027 >= c.registeredDec2026), '2027 county target reconciles without assigning national/county gap');
 ok(sumBy(V.CO, c => c.newRegistrationsApr2026) === V.REGISTER_META.ecvrCountyTotal && V.REGISTER_META.ecvrCountyTotal === 2345476, 'ECVR Phase I county figures sum to 2,345,476');
 ok(V.REGISTER_META.nationalNewRegistrations === 2936516, 'national new registrations by 20 Aug 2026 = 2,936,516');
-for (const mode of ['base', 'current', 'target']) {
+for (const mode of ['base', 'august', 'current', 'target']) {
   V.S.registerMode = mode; V.applyModelBase();
   ok(V.CO.every(c => sumBy(V.WARDS.filter(w => w.county === c.name), w => w.voters) === c.projectedVoters2027), `ward voters reconcile exactly to every county in the ${mode} register scenario`);
 }
