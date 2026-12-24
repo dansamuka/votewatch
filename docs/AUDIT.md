@@ -511,3 +511,20 @@ the data roadmap is to replace them with regional cuts from published polls.
 - The transport network in `data/transport.js` is marked `source: "synthetic"`.
 - County geometry has 38 source polygons and 9 proxy polygons (shown in the
   Map tab's diagnostics).
+
+## United-opposition presets and county adjustment: 24 December 2026
+
+Two presets were added. The default line-up and its result are unchanged.
+
+| Preset | Team A | Team B | Team A ahead (5,000 runs) |
+|---|---|---|---|
+| Everyone united | 47.0% | 53.0% | 31% |
+| Everyone united, Nyanza and Coast adjusted | 49.6% | 50.4% | 45% |
+
+The adjustment adds fixed points to team A: Homa Bay +34.4, Siaya +24.0, Kisumu +13.4,
+Kilifi +9.1, Kwale +8.1, Mombasa +7.2. It is a judgement. The Luo Nyanza figures lean on
+one poll (Stats Kenya, November 2026) with small county samples; the Coast figures on a
+regional Infotrak result (Sifuna 44%, Ruto 38%), not county results. Only counties where
+the model looked low for Ruto were reviewed, so the adjustment moves one way. "Everyone
+united" joins the structural range (team A upper end 46.8% to 47.0%); the adjusted preset
+does not, because its line-up is the same.
