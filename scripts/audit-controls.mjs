@@ -107,14 +107,35 @@ for(const channel of ['home','cross','else','none'])test('Leakage routing endpoi
   }else for(const route of ['abstain','all'])near(out[route].i,out.third.i,1e-12,'routing setting is inert when no one chooses someone else ('+route+')');
 });
 test('Running-mate follow-through is directional for its own team',()=>{
-  const cfg=copy(V.S.cfg);cfg.follow=50;const lo=V.sim({cfg},false,false,false);cfg.follow=100;const hi=V.sim({cfg},false,false,false);
+  const cfg=copy(V.S.cfg);cfg.tickets[1].r='Kalonzo Musyoka';cfg.follow=50;const lo=V.sim({cfg},false,false,false);cfg.follow=100;const hi=V.sim({cfg},false,false,false);
   check(hi.nat.o>lo.nat.o,'more of the main challenger running mate follows its team');
 });
-for(const [id,pick] of Object.entries(V.RM_PICKS))test('External running-mate option: '+id,()=>{
+for(const [id,pick] of Object.entries(V.RM_PICKS).filter(([,p])=>p.team!==1))test('External running-mate option: '+id,()=>{
   const cfg=copy(V.S.cfg);cfg.tickets[0].r=null;const a=V.sim({cfg},false,false,true);
   cfg.tickets[0].r='pick:'+id;const b=V.sim({cfg},false,false,true);physical(b);
   check(b.nat.i>=a.nat.i,'assumed positive running-mate pull raises own team');
   check(V.ticketOf(cfg,0).pick.name===pick.name,'selected running mate resolves correctly');
+});
+test('Kang’ata is an external Team B option with conservative, conserved share effects',()=>{
+  const cfg=copy(V.S.cfg);cfg.tickets[1].r=null;const a=V.sim({cfg},false,false,true);
+  cfg.tickets[1].r='pick:kangata';const b=V.sim({cfg},false,false,true);physical(b);
+  const pick=V.ticketOf(cfg,1).pick;
+  check(pick?.name==='Irungu Kang’ata','Kang’ata resolves outside the polls');
+  check(!V.CANDIDATES.some(c=>c.name===pick.name),'no invented polling base');
+  check(V.runningMateOptions(1).some(o=>o.r==='pick:kangata'&&o.cur),'report includes current option');
+  check(!V.runningMateOptions(0).some(o=>o.r==='pick:kangata'),'not an incumbent option');
+  check(b.nat.o>a.nat.o&&b.nat.o-a.nat.o<.01,'positive but under one point nationally');
+  near(b.nat.v,a.nat.v,1e-6,'no separate voter pool or turnout uplift');
+  for(const [i,c] of a.ctyRes.entries()){
+    const expected=((pick.g[V.GROUP_OF[c.name]]||0)+(pick.home[c.name]||0))/100;
+    near(b.ctyRes[i].o-c.o,expected,1e-9,c.name+': only the documented incremental assumption');
+  }
+  delete cfg.tickets[1].r;
+  check(V.ticketOf(cfg,1).r==='pick:kangata','implicit Sifuna ticket defaults to Kang’ata');
+  cfg.tickets[1].r='Kalonzo Musyoka';
+  check(V.ticketOf(cfg,1).r==='Kalonzo Musyoka','explicit alternate remains selectable');
+  cfg.tickets[0].r='pick:kangata';
+  check(!V.ticketOf(cfg,0).pick,'invalid team assignment rejected');
 });
 test('Tickets never nominate the same person twice or a missing team member',()=>{
   const cfg=copy(V.S.cfg);cfg.tickets[1]={p:'William Ruto',r:'William Ruto'};

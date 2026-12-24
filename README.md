@@ -18,8 +18,8 @@ Live: https://dansamuka.github.io/votewatch/
    **Default ("Three-way split")**, a testing baseline rather than a forecast:
    - A, Broad-based government: Ruto for president, Kithure Kindiki as running
      mate; Oburu Odinga (ODM's government wing) on the team, off the ticket
-   - B, United opposition: Edwin Sifuna for president, Kalonzo Musyoka as
-     running mate; Babu Owino, Gachagua, Maraga, Karua, Orengo and Omtata on
+   - B, United opposition: Edwin Sifuna for president, Irungu Kang’ata as
+     hypothetical running mate; Kalonzo, Babu Owino, Gachagua, Maraga, Karua, Orengo and Omtata on
      the team, off the ticket
    - C, Third force: Fred Matiang'i for president, Ndindi Nyoro as running
      mate (their bases split the opposition vote instead of only leaking)
@@ -62,6 +62,21 @@ Live: https://dansamuka.github.io/votewatch/
    are crossing camps only 60% of the supporters who would follow them from off
    the ticket come along (`DEFECTOR_KEEP`), whatever their role. Edit `RM_PICKS`
    in `js/app.js` to add names or change effects.
+
+   **Team B's external running mate:** Irungu Kang’ata (Murang’a governor,
+   DCP) is the default when Sifuna leads the main opposition slot. He is not a
+   separately polled presidential candidate. For this counterfactual only, use
+   an incremental +1 percentage point in MTK, +0.5 in MERU and +2 more in Murang’a
+   (3 total), after the incumbent running-mate adjustment. These are conservative
+   scenario assumptions, NOT measured transfer rates. They redistribute existing
+   votes and do not increase turnout or add Gachagua’s already-modelled base.
+   Kalonzo stays off-ticket unless selected as running mate.
+   Kang’ata joined DCP in July 2026 ([Nation](https://www.thecitizen.co.tz/kenya/news/politics/muranga-governor-kang-ata-joins-gachagua-dcp-11083682)),
+   but [ruled out a DP bid on 5 November 2026](https://peopledaily.digital/inside-politics/kangata-rules-out-running-mate-role-reveals-what-he-wants-from-opposition).
+   The [1 December Infotrak release, p.20](https://www.infotrakresearch.com/wp-content/uploads/2026/12/INFOTRAK_VOP_NOV-2026_MEDIA_RELEASE-ON-DEC-1.pdf#page=20)
+   separately reports Sifuna–Kalonzo at 23% on a best-opposition-ticket question,
+   not vote intention; it does not separately report Sifuna–Kang’ata.
+   The default is user-selected for exploration, not a judgement that the ticket is likely.
 
    Eugene Wamalwa and Jeremiah Kioni have no published presidential polling,
    so they are not separate entries in the model.
