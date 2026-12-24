@@ -19,7 +19,7 @@ const sumBy = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
 // ── default ticket regression
 for (const cfg of [V.S.cfg, ...V.activeScenarios().filter(sc => ['s0', 's0t', 's0b'].includes(sc.id)).map(sc => sc.cfg)]) {
   const b = V.ticketOf(cfg, 1);
-  ok(b.p === 'Edwin Sifuna' && b.r === 'Kalonzo Musyoka', 'default and related presets: Sifuna leads Team B with Kalonzo as running mate');
+  ok(b.p === 'Edwin Sifuna' && b.r === 'pick:kangata' && b.rName === 'Irungu Kang’ata' && b.off.includes('Kalonzo Musyoka'), 'default and related presets: Sifuna–Kang’ata, with Kalonzo off-ticket');
 }
 
 // ── geography and register
