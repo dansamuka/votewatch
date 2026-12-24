@@ -28,7 +28,7 @@ const TO_SIG={
 // Team A is Ruto's side (Ruto is fixed there); team B is the main challenger
 // slot; teams C/D and solo candidates make up "others".
 // Default line-up (Dec 2026 testing baseline): the broad-based government
-// (Ruto–Kindiki, Oburu Odinga's ODM wing off the ticket) vs a Sifuna–Kalonzo
+// (Ruto–Kindiki, Oburu Odinga's ODM wing off the ticket) vs a Sifuna–Kang’ata
 // United opposition (Gachagua backing it from off the ticket), with Matiang'i–
 // Nyoro running as a third force so their bases split the opposition vote. 65% of a
 // running mate's supporters follow: bases of former rivals transfer poorly.
@@ -38,14 +38,14 @@ function defaultCfg(){
     [['William Ruto','Oburu Odinga'],
      ['Kalonzo Musyoka','Edwin Sifuna','Babu Owino','Rigathi Gachagua','David Maraga','Martha Karua','James Orengo','Okiya Omtata'],
      ["Fred Matiang'i",'Ndindi Nyoro']],65,
-    [{p:'William Ruto',r:'pick:kindiki'},{p:'Edwin Sifuna',r:'Kalonzo Musyoka'},{p:"Fred Matiang'i",r:'Ndindi Nyoro'}]);
+    [{p:'William Ruto',r:'pick:kindiki'},{p:'Edwin Sifuna',r:'pick:kangata'},{p:"Fred Matiang'i",r:'Ndindi Nyoro'}]);
 }
 // Same line-up without the third force: Matiang'i and Nyoro back the United opposition from off the ticket
 function noThirdForceCfg(){
   return presetCfg(['Broad-based government','United opposition'],
     [['William Ruto','Oburu Odinga'],
      ['Kalonzo Musyoka','Edwin Sifuna',"Fred Matiang'i",'Rigathi Gachagua','Babu Owino','Ndindi Nyoro','David Maraga','Martha Karua','James Orengo','Okiya Omtata']],65,
-    [{p:'William Ruto',r:'pick:kindiki'},{p:'Edwin Sifuna',r:'Kalonzo Musyoka'}]);
+    [{p:'William Ruto',r:'pick:kindiki'},{p:'Edwin Sifuna',r:'pick:kangata'}]);
 }
 // Ruto vs the four highest-polling challengers (the engine dashboard default)
 function topFourCfg(){
@@ -100,11 +100,12 @@ function pollTip(c){
   return `${pollWindowLabel()} · Validated polls: ${c.val?c.poll.toFixed(1)+'% ('+c.polls+(c.polls===1?' poll':' polls')+')':'none'} · all published polls: ${c.pollsAll?c.pollAll.toFixed(1)+'% ('+c.pollsAll+')':'none'} · weighted by recency, sample and pollster · model level, as a share of decided respondents (a poll that omits the name gives it a share of its "other" figure): ${c.avg.toFixed(1)}%`;
 }
 function teamMembers(cfg,ti){return CANDIDATES.filter(c=>cfg.assign[c.name]===ti).sort((a,b)=>b.avg-a.avg).map(c=>c.name);}
-// Running mates for Ruto's team who are not in the presidential polls. Their pull is an
-// assumed regional swing to team A (points), not measured: g = whole county groups,
+// Running mates outside the presidential polls. Their pull is an
+// assumed regional swing to their eligible team (points), not measured: g = whole county groups,
 // home = extra in the home county. 'ally' = a team member whose supporters follow as if
 // they were the running mate (an ODM pick keeps ODM's base on side).
 const RM_PICKS={
+  kangata:{name:'Irungu Kang’ata',short:'Kang’ata',team:1,desc:'Murang’a governor (DCP) · hypothetical; ruled out DP bid 5 Nov 2026',g:{MTK:1,MERU:0.5},home:{"Murang'A":2},note:'No direct ticket polling. Small incremental assumption only, not Gachagua’s existing support; no separate voter base or follow-through multiplier. Kang’ata said he would seek re-election as governor (5 Nov 2026).',source:'https://peopledaily.digital/inside-politics/kangata-rules-out-running-mate-role-reveals-what-he-wants-from-opposition'},
   kindiki:{name:'Kithure Kindiki',short:'Kindiki',desc:'Deputy President (UDA), Tharaka-Nithi',g:{MERU:3,MTK:1},home:{'Tharaka - Nithi':2}},
   waiguru:{name:'Anne Waiguru',short:'Waiguru',desc:'Kirinyaga governor (UDA)',g:{MTK:2,MERU:1},home:{Kirinyaga:2}},
   mbadi:{name:'John Mbadi',short:'Mbadi',desc:'Treasury Cabinet Secretary (ODM), Homa Bay',g:{LUO:2},home:{'Homa Bay':2},ally:'Oburu Odinga'},
@@ -113,17 +114,19 @@ const RM_PICKS={
   wanga:{name:'Gladys Wanga',short:'Wanga',desc:'Homa Bay governor and ODM chair',g:{LUO:2.5},home:{'Homa Bay':2.5},ally:'Oburu Odinga'}
 };
 const rmPick=r=>typeof r==='string'&&r.startsWith('pick:')?RM_PICKS[r.slice(5)]||null:null;
+const rmPicksForTeam=ti=>Object.entries(RM_PICKS).filter(([,p])=>(p.team??0)===ti);
 function rmEffectText(pk){
   const parts=Object.entries(pk.g).map(([g,v])=>`+${v} in ${GROUP_LABEL[g]||g}`);
   Object.entries(pk.home||{}).forEach(([c,v])=>parts.push(`+${v} more in ${c.replace(' - ','-')}`));
-  return `Assumed pull for team A: ${parts.join(', ')} (points).${pk.ally?` ${pk.ally.split(' ').slice(-1)[0]}'s supporters stay on side.`:''}`;
+  return `Assumed pull for team ${(pk.team??0)===0?'A':'B'}: ${parts.join(', ')} (points).${pk.ally?` ${pk.ally.split(' ').slice(-1)[0]}'s supporters stay on side.`:''}${pk.note?' '+pk.note:''}`;
 }
 function ticketOf(cfg,ti){
   const m=teamMembers(cfg,ti),t=(cfg.tickets&&cfg.tickets[ti])||{};
   const p=ti===0&&m.includes('William Ruto')?'William Ruto':(m.includes(t.p)?t.p:m[0]||null);
   let r,pick=null;
   if(t.r===null||t.r==='')r=null;
-  else if(ti===0&&rmPick(t.r)){r=t.r;pick=rmPick(t.r);}
+  else if(p&&rmPick(t.r)&&(rmPick(t.r).team??0)===ti){r=t.r;pick=rmPick(t.r);}
+  else if(t.r===undefined&&ti===1&&p==='Edwin Sifuna'){r='pick:kangata';pick=rmPick(r);}
   else r=(m.includes(t.r)&&t.r!==p)?t.r:(m.find(n=>n!==p)||null);
   const ally=pick&&pick.ally&&m.includes(pick.ally)?pick.ally:null;
   return {p,r,pick,ally,rName:pick?pick.name:r,members:m,off:m.filter(n=>n!==p&&n!==r&&n!==ally)};
@@ -139,14 +142,14 @@ const RT_ZERO=Object.fromEntries(RT_REGIONS.map(r=>[r.k,0]));
 // rather than built into the default (which leaves every region at its 2022 turnout).
 const RT_UNEVEN={mtk:-12,rift:2,nyz:-3,kmb:4,cst:-5,wst:-5,nbi:0,ne:0};
 const SCENS=[
-  {id:'s0',tier:'Three-way split',c:'#b86a10',t:'Default: Ruto–Kindiki vs Sifuna–Kalonzo, with a Matiang\'i–Nyoro third force',
-    d:'Ruto runs with Kindiki; Oburu Odinga\'s ODM wing backs him from off the ticket. Sifuna heads the United opposition with Kalonzo as running mate and Gachagua behind them. Matiang\'i and Nyoro run their own ticket and split the opposition vote. 65% of a running mate’s supporters follow. Every region votes at its 2022 turnout.',
+  {id:'s0',tier:'Three-way split',c:'#b86a10',t:'Default: Ruto–Kindiki vs Sifuna–Kang’ata, with a Matiang\'i–Nyoro third force',
+    d:'Ruto runs with Kindiki; Oburu Odinga\'s ODM wing backs him from off the ticket. Sifuna heads a hypothetical United opposition ticket with Kang’ata as running mate; Kalonzo and Gachagua back it from off the ticket. Kang’ata publicly ruled out a DP bid on 5 Nov 2026, so this is a what-if, not an announced ticket. Matiang\'i and Nyoro run their own ticket and split the opposition vote. 65% of separately polled running mates’ supporters follow; Kang’ata has no separate polling base. Every region votes at its 2022 turnout.',
     cfg:defaultCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
   {id:'s0t',tier:'Three-way split, uneven turnout',c:'#b86a10',turnoutOnly:true,t:'The default line-up with lower turnout in Mt Kenya, the Coast, Western and Nyanza',
     d:'Same line-up as the default. Turnout assumption, not measured: Mt Kenya −12%, Coast and Western −5%, Nyanza −3%, Ukambani +4%, the Rift +2%, each relative to the region\'s 2022 turnout. Left out of the structural range because the line-up is the same.',
     cfg:defaultCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_UNEVEN}}},
   {id:'s0b',tier:'No third force',c:'#b86a10',t:'Same line-up, Matiang\'i and Nyoro stay with the opposition',
-    d:'As the default, but Matiang\'i and Nyoro back the Sifuna–Kalonzo ticket from off the ticket instead of running their own. Compare with the default to see what a third force costs the opposition.',
+    d:'As the default, but Matiang\'i and Nyoro back the Sifuna–Kang’ata ticket from off the ticket instead of running their own. Compare with the default to see what a third force costs the opposition.',
     cfg:noThirdForceCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
   {id:'s1',tier:'Ruto vs the top four',c:'#b86a10',t:'Kalonzo, Sifuna, Matiang\'i and Babu Owino on one ticket',
     d:'The four highest-polling challengers combine; Gachagua and the rest run solo. Matches the engine dashboard defaults.',
@@ -460,16 +463,18 @@ function fieldFor(cfg){
   const others=all.filter(g=>g!==A&&g!==B&&g.members.length);
   const namedOtherBase=new Float64Array(nW);
   for(let i=0;i<nW;i++){let s=0;for(const g of others)s+=g.base[i];namedOtherBase[i]=s;}
-  // running-mate pull for team A (a pick from outside the polls), as a ward-level swing
   // each contestant's relative poll error (members' errors, independent)
   const memW=(g,ci)=>{const nm=CAND.names[ci],tk=g.ticket;return CAND.target[ci]*(!tk||nm===tk.p?1:(nm===tk.r||nm===tk.ally)?follow:offF);};
   const errOf=gs=>{let w=0,v=0;gs.forEach(g=>g.members.forEach(ci=>{const x=memW(g,ci);w+=x;v+=(x*CAND.rse[ci])**2;}));
     return w?CAND_ERR*Math.sqrt(v)/w:0;};
   all.forEach(g=>{g.sd=errOf([g]);g.raw=null;});
   const oSd=errOf(others);
-  const pk=ticketOf(cfg,0).pick,rmBoost=new Float64Array(nW);
-  if(pk)for(let i=0;i<nW;i++){const c=WARDS[i].county;rmBoost[i]=((pk.g[GROUP_OF[c]]||0)+((pk.home||{})[c]||0))/100;}
-  f={A,B,others,namedOtherBase,oSd,away,rmBoost,route,key};
+  // External nominees shift existing shares; they do not add a separate poll base.
+  const mateBoost=ti=>{const pk=ticketOf(cfg,ti).pick,boost=new Float64Array(nW);
+    if(pk)for(let i=0;i<nW;i++){const c=WARDS[i].county;boost[i]=((pk.g[GROUP_OF[c]]||0)+((pk.home||{})[c]||0))/100;}
+    return boost;};
+  const rmBoost=mateBoost(0),rmOppBoost=mateBoost(1);
+  f={A,B,others,namedOtherBase,oSd,away,rmBoost,rmOppBoost,route,key};
   _cfgCache.set(key,f);
   return f;
 }
@@ -579,7 +584,9 @@ function sim(params={},noise=false,shocks=true,capWards=false){
     // pull, the Rift Valley switch and test events. The protest vote is votes for
     // candidates outside the model; a test event's third-force boost goes to the
     // other named contestants when there are any.
-    pushShare(v,0,F.rmBoost[wi]+si+ssh+csi);
+    pushShare(v,0,F.rmBoost[wi]);
+    if(hasB)pushShare(v,1,F.rmOppBoost[wi]);
+    pushShare(v,0,si+ssh+csi);
     if(hasB)pushShare(v,1,so);
     // a third-force test event moves named contestants only; where none has local
     // support it has no effect (it never creates protest votes)
@@ -1354,27 +1361,28 @@ function renderTickets(tks){
   const box=$('#ticketBox');if(!box)return;
   const cfg=S.cfg,L=i=>String.fromCharCode(65+i);
   const opt=(n,sel)=>`<option value="${mapEsc(n)}"${n===sel?' selected':''}>${mapEsc(n.split(' ').slice(-1)[0])}</option>`;
-  // Ruto's running mate: team members, picks outside the polls, or an opposition defector
+  // Both main teams may select eligible external running mates; only A accepts defectors.
+  const externalOpts=(k,ti)=>{const ps=rmPicksForTeam(ti);return ps.length?`<optgroup label="Not in the polls">${ps.map(([id,p])=>`<option value="pick:${id}"${k.r==='pick:'+id?' selected':''}>${mapEsc(p.short)} · ${mapEsc(p.desc)}</option>`).join('')}</optgroup>`:'';};
   const rmOptsA=k=>{
     const inTeam=k.members.filter(n=>n!==k.p);
     const defectors=[...CANDIDATES].sort((a,b)=>b.avg-a.avg).map(c=>c.name).filter(n=>cfg.assign[n]!==0);
     return `<option value=""${k.r?'':' selected'}>None</option>`+
       (inTeam.length?`<optgroup label="On Ruto's team">${inTeam.map(n=>opt(n,k.r)).join('')}</optgroup>`:'')+
-      `<optgroup label="Not in the polls">${Object.entries(RM_PICKS).map(([id,p])=>`<option value="pick:${id}"${k.r==='pick:'+id?' selected':''}>${mapEsc(p.short)} · ${mapEsc(p.desc)}</option>`).join('')}</optgroup>`+
+      externalOpts(k,0)+
       `<optgroup label="Opposition defector (joins Ruto's team)">${defectors.map(n=>`<option value="def:${mapEsc(n)}">${mapEsc(n)}</option>`).join('')}</optgroup>`;
   };
-  const rowsH=cfg.teams.map((t,ti)=>{const k=tks[ti];if(!k||(k.members.length<2&&ti!==0))return '';
-    const rmSel=ti===0?rmOptsA(k):`<option value=""${k.r?'':' selected'}>None</option>${k.members.filter(n=>n!==k.p).map(n=>opt(n,k.r)).join('')}`;
+  const rowsH=cfg.teams.map((t,ti)=>{const k=tks[ti];if(!k||(!k.members.length&&ti!==0)||(k.members.length<2&&ti>1))return '';
+    const rmSel=ti===0?rmOptsA(k):`<option value=""${k.r?'':' selected'}>None</option>${k.members.filter(n=>n!==k.p).map(n=>opt(n,k.r)).join('')}`+externalOpts(k,ti);
     return `<div class="tk-row" style="--tc:var(${TEAM_VARS[ti]})"><p class="tk-h"><b>${L(ti)}</b>${mapEsc(t)}</p>
       <label class="tk-f"><span>President</span><select class="sel" data-tk="${ti}" data-role="p"${ti===0?' disabled title="Ruto leads team A"':''}>${k.members.map(n=>opt(n,k.p)).join('')}</select></label>
       <label class="tk-f"><span>Running mate</span><select class="sel" data-tk="${ti}" data-role="r">${rmSel}</select></label>
-      ${k.pick?`<p class="hint tk-off"><b>${mapEsc(k.pick.name)}</b>: ${mapEsc(rmEffectText(k.pick))}</p>`:''}${ti===0&&k.r&&cfg.defectors&&cfg.defectors.includes(k.r)?`<p class="hint tk-off"><b>${mapEsc(k.r)}</b> crossed from the opposition: about ${pct(defectorKeepShare(k.r,cfg)||0,0)} of their supporters follow (${Math.round(DEFECTOR_KEEP*100)}% of what they would bring from off the ticket); the rest split as set below.</p>`:''}
+      ${k.pick?`<p class="hint tk-off"><b>${mapEsc(k.pick.name)}</b>: ${mapEsc(rmEffectText(k.pick))}${k.pick.source?` <a href="${mapEsc(k.pick.source)}" target="_blank" rel="noopener noreferrer">Source</a>`:''}</p>`:''}${ti===0&&k.r&&cfg.defectors&&cfg.defectors.includes(k.r)?`<p class="hint tk-off"><b>${mapEsc(k.r)}</b> crossed from the opposition: about ${pct(defectorKeepShare(k.r,cfg)||0,0)} of their supporters follow (${Math.round(DEFECTOR_KEEP*100)}% of what they would bring from off the ticket); the rest split as set below.</p>`:''}
       ${k.off.length?`<p class="hint tk-off">Off the ticket: ${k.off.map(n=>mapEsc(n.split(' ').slice(-1)[0])).join(', ')}</p>`:''}</div>`;}).join('');
-  box.innerHTML=rowsH||'<p class="hint">Put two or more candidates on a team to choose its ticket.</p>';
+  box.innerHTML=rowsH||'<p class="hint">Assign candidates to a team to choose its ticket.</p>';
   box.querySelectorAll('select[data-tk]').forEach(sel=>sel.onchange=()=>{
     const ti=+sel.dataset.tk;cfg.tickets=cfg.tickets||[];const cur=ticketOf(cfg,ti);
     const t={p:cur.p,r:cur.r};
-    if(sel.dataset.role==='p'){t.p=sel.value;if(t.r===t.p)t.r=cur.p;}
+    if(sel.dataset.role==='p'){t.p=sel.value;if(ti===1&&t.p==='Edwin Sifuna'&&cur.p!==t.p)t.r='pick:kangata';else if(t.r===t.p)t.r=cur.p;}
     else if(sel.value.startsWith('def:')){const n=sel.value.slice(4);cfg.assign[n]=ti;t.r=n;cfg.defectors=[...new Set([...(cfg.defectors||[]),n])];}
     else t.r=sel.value||null;
     cfg.tickets[ti]=t;renderTeams();rerenderTeams();
@@ -1976,8 +1984,8 @@ function runningMateOptions(ti){
   const setR=r=>c=>{const t=ticketOf(c,ti);c.tickets[ti]={p:t.p,r};};
   opts.push({label:'No running mate',kind:'',r:null,mod:setR(null)});
   cur.members.filter(n=>n!==cur.p).forEach(n=>opts.push({label:n,kind:'On the team',r:n,mod:setR(n)}));
+  rmPicksForTeam(ti).forEach(([id,p])=>opts.push({label:p.name,kind:p.team===1?'Hypothetical · outside polls':'Outside the polls',r:'pick:'+id,mod:setR('pick:'+id)}));
   if(ti===0){
-    Object.entries(RM_PICKS).forEach(([id,p])=>opts.push({label:p.name,kind:'Outside the polls',r:'pick:'+id,mod:setR('pick:'+id)}));
     // the two biggest opposition names as defectors (or the current defector)
     const def=[...CANDIDATES].sort((a,b)=>b.avg-a.avg).map(c=>c.name).filter(n=>S.cfg.assign[n]!==0).slice(0,2);
     def.forEach(n=>opts.push({label:n,kind:'Defector',r:n,mod:c=>{c.assign[n]=0;c.defectors=[...new Set([...(c.defectors||[]),n])];c.tickets[0]={p:'William Ruto',r:n};}}));
@@ -2020,7 +2028,7 @@ function renderExecutiveReport(){
     const first=firstRoundWinner(r);
     const status=key===first?'Clears first-round thresholds':!roS.available?'No run-off comparison':key===fa||key===fb?(roS.winner===key?'Wins run-off sensitivity':'Run-off finalist if needed'):'Outside the top two';
     const pPolls=avgOf(k.p)!=null?`${avgOf(k.p).toFixed(1)}% in polls`:'';
-    const rmNote=k.pick?'outside the polls':(k.r&&avgOf(k.r)!=null?`${avgOf(k.r).toFixed(1)}% in polls${def.includes(k.r)&&ti===0?', crossed over':''}`:'');
+    const rmNote=k.pick?(k.pick.team===1?'hypothetical · outside polls':'outside the polls'):(k.r&&avgOf(k.r)!=null?`${avgOf(k.r).toFixed(1)}% in polls${def.includes(k.r)&&ti===0?', crossed over':''}`:'');
     const behind=[...(k.ally?[k.ally]:[]),...k.off];
     return `<article class="rd-tile rd-team" style="--tc:${col(key)}">
       <header class="rd-team-h"><span class="rd-letter">${String.fromCharCode(65+ti)}</span><h4>${mapEsc(t)}</h4><span class="rd-status${status==='Out after round one'?' is-out':''}">${status}</span></header>
@@ -2029,7 +2037,7 @@ function renderExecutiveReport(){
       <div class="rd-metric"><span class="rd-ml">25%+ in <b>${nc}</b> of 47 counties</span>${ticks(nc,key)}<span class="rd-need">${nc>=24?'Passes':'Needs 24'}</span></div>
       <div class="rd-metric rd-win"><span class="rd-ml">Wins, this line-up</span><span class="rd-winbar"><i style="width:${(wn*100).toFixed(1)}%;background:${col(key)}"></i></span><b>${pct(wn,0)}</b></div>
       ${behind.length?`<p class="rd-behind"><span>Also on the team</span>${behind.map(b=>`<em>${mapEsc(b)}${avgOf(b)!=null?` ${avgOf(b).toFixed(1)}%`:''}</em>`).join('')}</p>`:''}
-      ${k.pick?`<p class="rd-fine">${mapEsc(k.pick.name)}: ${mapEsc(rmEffectText(k.pick))}</p>`:''}
+      ${k.pick?`<p class="rd-fine">${mapEsc(k.pick.name)}: ${mapEsc(rmEffectText(k.pick))}${k.pick.source?` <a href="${mapEsc(k.pick.source)}" target="_blank" rel="noopener noreferrer">Source</a>`:''}</p>`:''}
     </article>`;}).join('');
   const solos=(n.others||[]).filter(o=>o.key[0]==='s').sort((a,b)=>b.share-a.share);
 
