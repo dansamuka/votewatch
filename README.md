@@ -110,7 +110,7 @@ Live: https://dansamuka.github.io/votewatch/
      recency, sample size and pollster quality, with no prior or shrinkage. Each
      team gets its own poll error per run
    - the simulations' national error is calibrated to Kenya's record: at the
-     final-week horizon team A's two-way share varies by 4.2 points, the RMS
+     final-week horizon team A's two-way share in the unadjusted reference is calibrated to vary by 4.2 points, the RMS
      miss of the final polls in 2013, 2017 and 2022 (`data/history.js`,
      `scripts/calibrate-error.mjs`). The error widens with the time left before
      10 Aug 2027 (×(1 + days/200), at most ×2), since polls months out miss by

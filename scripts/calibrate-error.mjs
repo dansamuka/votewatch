@@ -1,5 +1,5 @@
 // Fit ERR_SCALE (js/app.js) so the simulated spread of team A's two-way share
-// (A / (A + B), default line-up, central settings) matches the historical error of
+// (A / (A + B), default line-up, unadjusted historical reference) matches the historical error of
 // Kenya's final validated polls (POLL_ERR.rms in data/history.js).
 //   node scripts/calibrate-error.mjs [runs]
 // The record is of final-week polls, so the fit runs at the election-day horizon
@@ -17,7 +17,7 @@ function spreadIn(view, k) {
   V.S.pollMode = view; V.applyModelBase(); V.setErrorScale(k);
   V.seedRng('calibrate-error|' + view);
   const xs = [];
-  for (let i = 0; i < N; i++) { const r = V.sim({}, true, false, false); xs.push(100 * r.nat.i / (r.nat.i + r.nat.o)); }
+  for (let i = 0; i < N; i++) { const r = V.sim({ca:'off'}, true, false, false); xs.push(100 * r.nat.i / (r.nat.i + r.nat.o)); }
   const m = xs.reduce((a, b) => a + b, 0) / N;
   return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (N - 1));
 }

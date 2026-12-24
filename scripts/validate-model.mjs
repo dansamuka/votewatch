@@ -287,13 +287,15 @@ const rB = V.sim({ pollBias: true }, false, false, false);
 near(tw(rB) - tw(r), V.POLL_ERR.mean, 0.35, 'poll-bias correction moves team A two-way share by the historical mean miss');
 // The record is of final-week polls, so the fit is checked at the election-day horizon.
 near(V.HORIZON, Math.min(2, 1 + V.daysToElection() / 200), 1e-12, 'national error widens with the days left before 10 Aug 2027');
+// Validate the original unadjusted historical poll-error calibration. The fixed
+// six-county judgement is a later sensitivity, not part of that calibration.
 V.setHorizon(1);
 const sds = {};
 for (const view of ['all', 'validated']) {
   V.S.pollMode = view; V.applyModelBase(); V.seedRng('ci-calibration|' + view);
   // Use more seeded draws to reduce Monte Carlo standard-deviation sampling error.
   // Keep the original 5% acceptance tolerance and independent validation seed.
-  const xs = []; for (let i = 0; i < 10000; i++) xs.push(tw(V.sim({}, true, false, false)));
+  const xs = []; for (let i = 0; i < 10000; i++) xs.push(tw(V.sim({ca:'off'}, true, false, false)));
   const mu = xs.reduce((a, b) => a + b, 0) / xs.length; sds[view] = Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / (xs.length - 1));
   near(sds[view], V.POLL_ERR.rms, 0.05 * V.POLL_ERR.rms, `${view} polls: simulated two-way error at the final-week horizon matches the historical poll error (${V.POLL_ERR.rms.toFixed(2)} pts)`);
 }
