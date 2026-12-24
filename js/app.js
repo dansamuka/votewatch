@@ -159,11 +159,11 @@ const SCENS=[
   {id:'s0b',tier:'No third force',c:'#b86a10',t:'Same line-up, Matiang\'i and Nyoro stay with the opposition',
     d:'As the default, but Matiang\'i and Nyoro back the Sifuna–Kang’ata ticket from off the ticket instead of running their own. Compare with the default to see what a third force costs the opposition.',
     cfg:noThirdForceCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
-  {id:'s0c',tier:'Everyone united',c:'#b86a10',t:'Ruto–Kindiki vs Sifuna–Kalonzo, backed by every other candidate',
-    d:'Kalonzo is the running mate, and everyone else, including Wajackoyah and Wanjigi, backs the ticket, so round one is a straight contest. Oburu\'s ODM wing stays with Ruto.',
-    cfg:everyoneUnitedCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
-  {id:'s0d',tier:'Everyone united, Nyanza and Coast adjusted',c:'#b86a10',sameLineup:true,t:'The united line-up with Ruto raised in six counties',
-    d:'Same line-up as "Everyone united". Judgement based on recent polls, not measured: Ruto moves up in Homa Bay, Siaya, Kisumu, Mombasa, Kwale and Kilifi. Left out of the structural range because the line-up is the same.',
+  {id:'s0c',tier:'Everyone united, unadjusted',c:'#b86a10',sameLineup:true,t:'Ruto–Kindiki vs Sifuna–Kalonzo, backed by every other candidate',
+    d:'Kalonzo is the running mate, and everyone else, including Wajackoyah and Wanjigi, backs the ticket, so round one is a straight contest. Oburu\'s ODM wing stays with Ruto. County adjustment off for comparison; excluded from the structural range because the line-up is the same.',
+    cfg:everyoneUnitedCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO},ca:'off'}},
+  {id:'s0d',tier:'Everyone united, Nyanza and Coast adjusted',c:'#b86a10',t:'The united line-up with Ruto raised in six counties',
+    d:'Same line-up as "Everyone united, unadjusted". Judgement based on recent polls, not measured: Ruto moves up in Homa Bay, Siaya, Kisumu, Mombasa, Kwale and Kilifi. Uses the default county adjustment and represents this line-up in the structural range.',
     cfg:everyoneUnitedCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO},ca:'on'}},
   {id:'s1',tier:'Ruto vs the top four',c:'#b86a10',t:'Kalonzo, Sifuna, Matiang\'i and Babu Owino on one ticket',
     d:'The four highest-polling challengers combine; Gachagua and the rest run solo. Matches the engine dashboard defaults.',
@@ -183,12 +183,12 @@ const SCENS=[
 // (22–26 Jun 2026, n=3,000): Sifuna leads 18–26-year-olds at 20% while Ruto polls
 // 32% overall, so Ruto is below 20% among the youngest voters. 10 points is a
 // cautious reading for the wider youth group.
-const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,ca:'off',registerMode:'current',pollMode:'all',pollWindow:'3m',reg:{uda:true},rt:{...RT_ZERO}};
+const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,ca:'on',registerMode:'current',pollMode:'all',pollWindow:'3m',reg:{uda:true},rt:{...RT_ZERO}};
 function activeScenarios(){return SCENS.map(sc=>sc.id==='s1'?{...sc,t:'Ruto vs the four highest-polling challengers',cfg:topFourCfg()}:sc);}
 // Presets set the line-up and the Adjust sliders; Evidence settings (register, polls,
 // polling period, past poll bias) stay as the user chose them, so presets and the
 // structural range are computed on the same evidence as the line-up on screen.
-function scenarioParams(sc){return{tf:0,si:0,so:0,ys:0,yg:DEFAULTS.yg,ub:0,uo:0,ua:0,pollBias:!!S.pollBias,ca:'off',reg:{...DEFAULTS.reg},rt:{...RT_ZERO},...sc.p,cfg:sc.cfg};}
+function scenarioParams(sc){return{tf:0,si:0,so:0,ys:0,yg:DEFAULTS.yg,ub:0,uo:0,ua:0,pollBias:!!S.pollBias,ca:DEFAULTS.ca,reg:{...DEFAULTS.reg},rt:{...RT_ZERO},...sc.p,cfg:sc.cfg};}
 // Coalition display lists (Article 138 tab)
 const FK=['Bungoma','Kakamega','Vihiga','Busia','Trans Nzoia'];
 const OLG=['Mombasa','Kilifi','Kwale','Lamu','Tana River'];

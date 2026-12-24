@@ -28,7 +28,7 @@ Live: https://dansamuka.github.io/votewatch/
      transfer poorly); the presidential candidate keeps all their supporters
    - preset "No third force" keeps Matiang'i and Nyoro with the opposition
      for comparison
-   - preset "Everyone united" puts every candidate but Ruto and Oburu behind a
+   - preset "Everyone united, unadjusted" puts every candidate but Ruto and Oburu behind a
      Sifuna–Kalonzo ticket, a straight contest with Ruto; "Everyone united,
      Nyanza and Coast adjusted" is the same line-up with the county adjustment on
    - every region votes at its 2022 turnout; the preset "Three-way split,
@@ -100,11 +100,11 @@ Live: https://dansamuka.github.io/votewatch/
      selection is shared by all scenario views and exports. Methodology-unverified
      polls are available only in the all-published view; changing to validated-only
      resets an ineligible selection to the three-month average.
-   - **Nyanza and Coast adjustment** (Evidence, off by default): a judgement,
+   - **Nyanza and Coast adjustment** (Evidence, on by default; can be switched off): a judgement,
      not a measurement, that adds fixed points to team A in six counties
      (`COUNTY_ADJ` in `data/context.js`), where recent polls put Ruto above the
      regional profiles. Points were set on 24 Dec 2026 for the "Everyone united"
-     line-up and stay fixed as polls change
+     line-up and stay fixed as polls change. The adjustment is on for the default and other presets, except "Everyone united, unadjusted"; the adjusted united line-up represents that line-up in the structural range
    - each poll is turned into shares of its decided respondents, and a name the
      poll does not list shares its "other" figure; polls are then weighted by
      recency, sample size and pollster quality, with no prior or shrinkage. Each

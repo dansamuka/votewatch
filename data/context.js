@@ -53,7 +53,7 @@ const CONTEXT_FACTS=[
    url:'https://www.electionguide.org/elections/id/2614/'},
 ];
 
-// ═══ COUNTY ADJUSTMENT (optional, off by default) ═══
+// ═══ COUNTY ADJUSTMENT (optional, on by default) ═══
 // Points added to team A in six counties where recent polls put Ruto above the model's
 // regional profiles. A judgement, not a measurement: set on 24 Dec 2026 so that, with the
 // whole opposition on one ticket, Ruto lands on `target` (%). Fixed point shifts, so the

@@ -237,11 +237,16 @@ for (const [k, d, side, wk] of [['si', 6, 'i', 'inc'], ['si', -6, 'i', 'inc'], [
 { // united opposition presets and the optional six-county adjustment
   const by = id => V.activeScenarios().find(s => s.id === id);
   const u = V.sim(V.scenarioParams(by('s0c')), false, false, false), a = V.sim(V.scenarioParams(by('s0d')), false, false, false);
-  ok(V.DEFAULTS.ca === 'off', 'the county adjustment is off by default');
+  ok(V.DEFAULTS.ca === 'on' && V.S.ca === 'on', 'the county adjustment is on by default');
+  ok(V.scenarioParams(by('s0')).ca === 'on', 'default preset restores the adjustment');
+  ok(V.scenarioParams(by('s0c')).ca === 'off' && V.scenarioParams(by('s0d')).ca === 'on', 'united presets retain distinct adjustment settings');
+  const off = V.sim({ca:'off'}, false, false, false);
+  ok(r.nat.i > off.nat.i, 'default adjustment raises the national team A share');
+  near(r.nat.v, off.nat.v, 1e-5, 'default adjustment leaves total votes unchanged');
   near(u.nat.i + u.nat.o, 1, 1e-9, 'everyone united: two contestants hold every valid vote');
   a.ctyRes.forEach((c, i) => near(c.i - u.ctyRes[i].i, (V.COUNTY_ADJ[c.name]?.pts || 0) / 100, 1e-9, `county adjustment moves ${c.name} by its label`));
   near(a.nat.v, u.nat.v, 1e-5, 'the county adjustment leaves votes cast unchanged');
-  ok(!V.structuralSummary().values.some(x => x.id === 's0d'), 'the adjusted preset is left out of the structural range');
+  ok(!V.structuralSummary().values.some(x => x.id === 's0c') && V.structuralSummary().values.some(x => x.id === 's0d'), 'structural range uses the adjusted united line-up and excludes its unadjusted duplicate');
 }
 {
   const sc = V.activeScenarios()[0], p = V.scenarioParams(sc), saved = JSON.parse(JSON.stringify({ cfg: V.S.cfg, pollBias: V.S.pollBias }));
@@ -322,7 +327,7 @@ V.S.pollWindow='all';V.applyModelBase();
 // when the interactive default ticket changes.
 const referenceCfg=JSON.parse(JSON.stringify(V.S.cfg));
 referenceCfg.tickets[1]={p:'Kalonzo Musyoka',r:'Edwin Sifuna'};
-const reference=V.sim({cfg:referenceCfg},false,false,true);
+const reference=V.sim({cfg:referenceCfg,ca:'off'},false,false,true);
 // Was "below 48%". That bound held only while poll aggregation shrank Babu Owino's single
 // 7% poll to 4.1% nationally (team B's main Luo-strength name); averaged as a decided share
 // across the window he is at 0.4%, and Migori moves from 46.1% to 52.6% for team A. The
