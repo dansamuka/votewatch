@@ -234,6 +234,15 @@ for (const [k, d, side, wk] of [['si', 6, 'i', 'inc'], ['si', -6, 'i', 'inc'], [
   cfg.defectors = [n]; const def = V.sim({ cfg }, false, false, false);
   ok(def.nat.i < mate.nat.i - 0.002, 'a defector running mate brings fewer supporters than the same person as an ordinary running mate');
 }
+{ // united opposition presets and the optional six-county adjustment
+  const by = id => V.activeScenarios().find(s => s.id === id);
+  const u = V.sim(V.scenarioParams(by('s0c')), false, false, false), a = V.sim(V.scenarioParams(by('s0d')), false, false, false);
+  ok(V.DEFAULTS.ca === 'off', 'the county adjustment is off by default');
+  near(u.nat.i + u.nat.o, 1, 1e-9, 'everyone united: two contestants hold every valid vote');
+  a.ctyRes.forEach((c, i) => near(c.i - u.ctyRes[i].i, (V.COUNTY_ADJ[c.name]?.pts || 0) / 100, 1e-9, `county adjustment moves ${c.name} by its label`));
+  near(a.nat.v, u.nat.v, 1e-5, 'the county adjustment leaves votes cast unchanged');
+  ok(!V.structuralSummary().values.some(x => x.id === 's0d'), 'the adjusted preset is left out of the structural range');
+}
 {
   const sc = V.activeScenarios()[0], p = V.scenarioParams(sc), saved = JSON.parse(JSON.stringify({ cfg: V.S.cfg, pollBias: V.S.pollBias }));
   V.S.pollBias = true; const pb = V.scenarioParams(sc);

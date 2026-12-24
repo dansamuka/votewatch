@@ -47,6 +47,14 @@ function noThirdForceCfg(){
      ['Kalonzo Musyoka','Edwin Sifuna',"Fred Matiang'i",'Rigathi Gachagua','Babu Owino','Ndindi Nyoro','David Maraga','Martha Karua','James Orengo','Okiya Omtata']],65,
     [{p:'William Ruto',r:'pick:kindiki'},{p:'Edwin Sifuna',r:'pick:kangata'}]);
 }
+// Every candidate except Ruto and Oburu behind Sifuna–Kalonzo, the minor candidates
+// included. The ticket is set here so it does not follow the default running mate.
+function everyoneUnitedCfg(){
+  const cfg=noThirdForceCfg();
+  cfg.assign['George Wajackoyah']=1;cfg.assign['Jimi Wanjigi']=1;
+  cfg.tickets[1]={p:'Edwin Sifuna',r:'Kalonzo Musyoka'};
+  return cfg;
+}
 // Ruto vs the four highest-polling challengers (the engine dashboard default)
 function topFourCfg(){
   const assign={};let n=0;
@@ -145,12 +153,18 @@ const SCENS=[
   {id:'s0',tier:'Three-way split',c:'#b86a10',t:'Default: Ruto–Kindiki vs Sifuna–Kang’ata, with a Matiang\'i–Nyoro third force',
     d:'Ruto runs with Kindiki; Oburu Odinga\'s ODM wing backs him from off the ticket. Sifuna heads a hypothetical United opposition ticket with Kang’ata as running mate; Kalonzo and Gachagua back it from off the ticket. Kang’ata publicly ruled out a DP bid on 5 Nov 2026, so this is a what-if, not an announced ticket. Matiang\'i and Nyoro run their own ticket and split the opposition vote. 65% of separately polled running mates’ supporters follow; Kang’ata has no separate polling base. Every region votes at its 2022 turnout.',
     cfg:defaultCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
-  {id:'s0t',tier:'Three-way split, uneven turnout',c:'#b86a10',turnoutOnly:true,t:'The default line-up with lower turnout in Mt Kenya, the Coast, Western and Nyanza',
+  {id:'s0t',tier:'Three-way split, uneven turnout',c:'#b86a10',sameLineup:true,t:'The default line-up with lower turnout in Mt Kenya, the Coast, Western and Nyanza',
     d:'Same line-up as the default. Turnout assumption, not measured: Mt Kenya −12%, Coast and Western −5%, Nyanza −3%, Ukambani +4%, the Rift +2%, each relative to the region\'s 2022 turnout. Left out of the structural range because the line-up is the same.',
     cfg:defaultCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_UNEVEN}}},
   {id:'s0b',tier:'No third force',c:'#b86a10',t:'Same line-up, Matiang\'i and Nyoro stay with the opposition',
     d:'As the default, but Matiang\'i and Nyoro back the Sifuna–Kang’ata ticket from off the ticket instead of running their own. Compare with the default to see what a third force costs the opposition.',
     cfg:noThirdForceCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
+  {id:'s0c',tier:'Everyone united',c:'#b86a10',t:'Ruto–Kindiki vs Sifuna–Kalonzo, backed by every other candidate',
+    d:'Kalonzo is the running mate, and everyone else, including Wajackoyah and Wanjigi, backs the ticket, so round one is a straight contest. Oburu\'s ODM wing stays with Ruto.',
+    cfg:everyoneUnitedCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
+  {id:'s0d',tier:'Everyone united, Nyanza and Coast adjusted',c:'#b86a10',sameLineup:true,t:'The united line-up with Ruto raised in six counties',
+    d:'Same line-up as "Everyone united". Judgement based on recent polls, not measured: Ruto moves up in Homa Bay, Siaya, Kisumu, Mombasa, Kwale and Kilifi. Left out of the structural range because the line-up is the same.',
+    cfg:everyoneUnitedCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO},ca:'on'}},
   {id:'s1',tier:'Ruto vs the top four',c:'#b86a10',t:'Kalonzo, Sifuna, Matiang\'i and Babu Owino on one ticket',
     d:'The four highest-polling challengers combine; Gachagua and the rest run solo. Matches the engine dashboard defaults.',
     cfg:topFourCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
@@ -169,12 +183,12 @@ const SCENS=[
 // (22–26 Jun 2026, n=3,000): Sifuna leads 18–26-year-olds at 20% while Ruto polls
 // 32% overall, so Ruto is below 20% among the youngest voters. 10 points is a
 // cautious reading for the wider youth group.
-const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,registerMode:'current',pollMode:'all',pollWindow:'3m',reg:{uda:true},rt:{...RT_ZERO}};
+const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,ca:'off',registerMode:'current',pollMode:'all',pollWindow:'3m',reg:{uda:true},rt:{...RT_ZERO}};
 function activeScenarios(){return SCENS.map(sc=>sc.id==='s1'?{...sc,t:'Ruto vs the four highest-polling challengers',cfg:topFourCfg()}:sc);}
 // Presets set the line-up and the Adjust sliders; Evidence settings (register, polls,
 // polling period, past poll bias) stay as the user chose them, so presets and the
 // structural range are computed on the same evidence as the line-up on screen.
-function scenarioParams(sc){return{tf:0,si:0,so:0,ys:0,yg:DEFAULTS.yg,ub:0,uo:0,ua:0,pollBias:!!S.pollBias,reg:{...DEFAULTS.reg},rt:{...RT_ZERO},...sc.p,cfg:sc.cfg};}
+function scenarioParams(sc){return{tf:0,si:0,so:0,ys:0,yg:DEFAULTS.yg,ub:0,uo:0,ua:0,pollBias:!!S.pollBias,ca:'off',reg:{...DEFAULTS.reg},rt:{...RT_ZERO},...sc.p,cfg:sc.cfg};}
 // Coalition display lists (Article 138 tab)
 const FK=['Bungoma','Kakamega','Vihiga','Busia','Trans Nzoia'];
 const OLG=['Mombasa','Kilifi','Kwale','Lamu','Tana River'];
@@ -184,7 +198,7 @@ const CTY_N=24;
 
 // ═══ STATE — all raw integers, engine divides ═══
 const S={
-  tf:DEFAULTS.tf,si:DEFAULTS.si,so:DEFAULTS.so,ys:DEFAULTS.ys,yg:DEFAULTS.yg,ub:DEFAULTS.ub,uo:DEFAULTS.uo,ua:DEFAULTS.ua,pollBias:DEFAULTS.pollBias,registerMode:DEFAULTS.registerMode,pollMode:DEFAULTS.pollMode,pollWindow:DEFAULTS.pollWindow,  // RAW pp; engine does /100
+  tf:DEFAULTS.tf,si:DEFAULTS.si,so:DEFAULTS.so,ys:DEFAULTS.ys,yg:DEFAULTS.yg,ub:DEFAULTS.ub,uo:DEFAULTS.uo,ua:DEFAULTS.ua,pollBias:DEFAULTS.pollBias,ca:DEFAULTS.ca,registerMode:DEFAULTS.registerMode,pollMode:DEFAULTS.pollMode,pollWindow:DEFAULTS.pollWindow,  // RAW pp; engine does /100
   reg:{...DEFAULTS.reg},rt:{...DEFAULTS.rt},
   cfg:defaultCfg(),
   selCty:'Nairobi City',
@@ -491,6 +505,8 @@ function sim(params={},noise=false,shocks=true,capWards=false){
   const uo  =(params.uo  !==undefined?params.uo  :(S.uo??0))/100;
   const ua  =(params.ua  !==undefined?params.ua  :(S.ua??0))/100;
   const pBias=(params.pollBias!==undefined?params.pollBias:S.pollBias)?POLL_ERR.mean/100:0;
+  // optional judgement shift to team A in the COUNTY_ADJ counties
+  const cAdj=(params.ca!==undefined?params.ca:S.ca)==='on';
   const reg={...S.reg,...(params.reg||{})};
   const rt=params.rt||S.rt||RT_ZERO;
   // county → turnout factor from the regional sliders
@@ -586,7 +602,7 @@ function sim(params={},noise=false,shocks=true,capWards=false){
     // other named contestants when there are any.
     pushShare(v,0,F.rmBoost[wi]);
     if(hasB)pushShare(v,1,F.rmOppBoost[wi]);
-    pushShare(v,0,si+ssh+csi);
+    pushShare(v,0,si+ssh+csi+(cAdj&&COUNTY_ADJ[w.county]?COUNTY_ADJ[w.county].pts/100:0));
     if(hasB)pushShare(v,1,so);
     // a third-force test event moves named contestants only; where none has local
     // support it has no effect (it never creates protest votes)
@@ -637,7 +653,7 @@ function mcCore(params,n){
   const outrightCounts={};
   const iA=[],oA=[],tA=[],r2Turn=[],pairs={},r2Win={};
   const nC=CO.length,cI=Array.from({length:nC},()=>new Float32Array(n)),cO=Array.from({length:nC},()=>new Float32Array(n)),c25=new Uint32Array(nC);
-  const gen=S.mcMode==='research'?mulberry32(seedHash(`${S.seed}|${JSON.stringify(params)}|${n}|${S.tf}|${S.si}|${S.so}|${S.ys}|${S.yg}|${S.ub}|${S.uo}|${S.ua}|${S.pollBias}|${S.registerMode}|${S.pollMode}|${S.pollWindow}|${JSON.stringify(S.reg)}|${JSON.stringify(S.rt)}|${JSON.stringify(S.cfg)}`)):null;
+  const gen=S.mcMode==='research'?mulberry32(seedHash(`${S.seed}|${JSON.stringify(params)}|${n}|${S.tf}|${S.si}|${S.so}|${S.ys}|${S.yg}|${S.ub}|${S.uo}|${S.ua}|${S.pollBias}|${S.ca==='on'?'ca|':''}${S.registerMode}|${S.pollMode}|${S.pollWindow}|${JSON.stringify(S.reg)}|${JSON.stringify(S.rt)}|${JSON.stringify(S.cfg)}`)):null;
   const mode=S.mcMode,seed=S.seed;
   return {
     step(k){
@@ -687,7 +703,7 @@ function mcCore(params,n){
 // Spread of team A's first-round share across the preset line-ups: political
 // (structural) uncertainty, not a probability interval.
 function structuralSummary(){
-  const vals=activeScenarios().filter(sc=>!sc.turnoutOnly).map(sc=>{const r=sim(scenarioParams(sc),false,false,false);return{id:sc.id,title:sc.t,i:r.nat.i,o:r.nat.o,t:r.nat.t};});
+  const vals=activeScenarios().filter(sc=>!sc.sameLineup).map(sc=>{const r=sim(scenarioParams(sc),false,false,false);return{id:sc.id,title:sc.t,i:r.nat.i,o:r.nat.o,t:r.nat.t};});
   const inc=vals.map(x=>x.i),opp=vals.map(x=>x.o);
   return{values:vals,iLo:Math.min(...inc),iHi:Math.max(...inc),oLo:Math.min(...opp),oHi:Math.max(...opp)};
 }
@@ -1402,6 +1418,7 @@ function applyScenario(id){
   if(!S.rt)S.rt={...RT_ZERO};
   ['tf','si','so','ys','yg','ub','uo','ua'].forEach(k=>{const el=$('#sl-'+k);if(el&&S[k]!=null)el.value=S[k];});
   if($('#pollBiasSelect'))$('#pollBiasSelect').value=S.pollBias?'on':'off';
+  if($('#countyAdjSelect'))$('#countyAdjSelect').value=S.ca;
   syncRegionSliders();
   syncRegimeUI();updateLabels();if(typeof renderTeams==='function')renderTeams();renderAll();rShockLog();
 }
@@ -1939,7 +1956,7 @@ function openVwTab(tab){
   if(tab==='report'){renderExecutiveReport();}
 }
 function currentScenarioSettings(){
-  return {mode:S.mcMode,iterations:ITERS,seed:S.seed,viewMode:S.viewMode,theme:S.theme,pollMode:S.pollMode,pollWindow:S.pollWindow,pollWindowUsed:pollWindowUsed(),pollingInput:pollWindowLabel(),individualPoll:((p)=>p?{id:pollInputKey(p),pollster:p.pollster,date:p.date,url:p.url,eligible:p.eligible}:null)(selectedPoll(pollWindowUsed())),registerMode:S.registerMode,pollBias:S.pollBias,protestVote:S.tf,incSwing:S.si,oppSwing:S.so,youthSurge:S.ys,youthPreferenceGap:S.yg,undecidedBreak:S.ub,undecidedOthers:S.uo,undecidedTurnout:S.ua,regionalTurnout:{...S.rt},followThrough:S.cfg.follow,offTicketFollow:S.cfg.offFollow,leak:{...S.cfg.leak},tickets:JSON.parse(JSON.stringify(S.cfg.tickets||[])),configuration:JSON.parse(JSON.stringify(S.cfg)),testEvents:S.live,activeEvents:JSON.parse(JSON.stringify(S.shocks)),teams:S.cfg.teams.map((t,i)=>`${t}: ${CAND.names.filter(n=>S.cfg.assign[n]===i).join(', ')||'nobody'}`).join(' · '),riftValley:S.reg.uda};
+  return {mode:S.mcMode,iterations:ITERS,seed:S.seed,viewMode:S.viewMode,theme:S.theme,pollMode:S.pollMode,pollWindow:S.pollWindow,pollWindowUsed:pollWindowUsed(),pollingInput:pollWindowLabel(),individualPoll:((p)=>p?{id:pollInputKey(p),pollster:p.pollster,date:p.date,url:p.url,eligible:p.eligible}:null)(selectedPoll(pollWindowUsed())),registerMode:S.registerMode,pollBias:S.pollBias,countyAdjustment:S.ca==='on'?Object.fromEntries(Object.entries(COUNTY_ADJ).map(([k,v])=>[k,v.pts])):'off',protestVote:S.tf,incSwing:S.si,oppSwing:S.so,youthSurge:S.ys,youthPreferenceGap:S.yg,undecidedBreak:S.ub,undecidedOthers:S.uo,undecidedTurnout:S.ua,regionalTurnout:{...S.rt},followThrough:S.cfg.follow,offTicketFollow:S.cfg.offFollow,leak:{...S.cfg.leak},tickets:JSON.parse(JSON.stringify(S.cfg.tickets||[])),configuration:JSON.parse(JSON.stringify(S.cfg)),testEvents:S.live,activeEvents:JSON.parse(JSON.stringify(S.shocks)),teams:S.cfg.teams.map((t,i)=>`${t}: ${CAND.names.filter(n=>S.cfg.assign[n]===i).join(', ')||'nobody'}`).join(' · '),riftValley:S.reg.uda};
 }
 function qaStatusClass(status){return status==='PASS'?'qa-pass':status==='FAIL'?'qa-fail':'qa-warn';}
 function technicalEngineQA(){
@@ -1963,7 +1980,7 @@ const REPORT_SC_RUNS=150;
 // Re-run the model for one ticket variant: deterministic shares + seeded mini Monte Carlo
 function ticketScenario(mod,ti){
   const cfg=JSON.parse(JSON.stringify(S.cfg));cfg.tickets=cfg.tickets||[];mod(cfg);
-  const key=JSON.stringify([cfg,S.rt,S.tf,S.si,S.so,S.ys,S.yg,S.ub,S.uo,S.ua,S.pollBias,S.reg,S.seed,S.mcMode,S.registerMode,S.pollMode,S.pollWindow,S.live,S.shocks,ti]);
+  const key=JSON.stringify([cfg,S.rt,S.tf,S.si,S.so,S.ys,S.yg,S.ub,S.uo,S.ua,S.pollBias,S.ca,S.reg,S.seed,S.mcMode,S.registerMode,S.pollMode,S.pollWindow,S.live,S.shocks,ti]);
   const C=(ticketScenario._c=ticketScenario._c||new Map());if(C.has(key))return C.get(key);
   if(C.size>80)C.clear();
   const r=sim({cfg},false,true,false),n=r.nat;
@@ -2070,7 +2087,7 @@ function renderExecutiveReport(){
   };
   const lk=S.cfg.leak||LEAK_DEFAULT.leak;
   const rtTxt=RT_REGIONS.filter(q=>S.rt[q.k]).map(q=>`${q.l} ${S.rt[q.k]>0?'+':'−'}${Math.abs(S.rt[q.k])}%`).join(' · ')||'No regional changes';
-  const sw=[S.si&&`Swing to A ${S.si>0?'+':''}${S.si}`,S.so&&`Swing to B ${S.so>0?'+':''}${S.so}`,S.ys&&`Youth turnout ${S.ys>0?'+':''}${S.ys}`,S.ub&&`Undecided A/B break ${S.ub>0?'+':''}${S.ub} to A`,S.uo&&`Undecided to others ${S.uo>0?'+':''}${S.uo}`,S.ua&&`Undecided turnout ${S.ua>0?'+':''}${S.ua}`,S.pollBias&&'Poll-bias correction on',(S.yg??DEFAULTS.yg)!==DEFAULTS.yg&&`Youth lean ${S.yg}`,S.tf&&`Protest vote ${S.tf}`].filter(Boolean).join(' · ')||'None';
+  const sw=[S.si&&`Swing to A ${S.si>0?'+':''}${S.si}`,S.so&&`Swing to B ${S.so>0?'+':''}${S.so}`,S.ys&&`Youth turnout ${S.ys>0?'+':''}${S.ys}`,S.ub&&`Undecided A/B break ${S.ub>0?'+':''}${S.ub} to A`,S.uo&&`Undecided to others ${S.uo>0?'+':''}${S.uo}`,S.ua&&`Undecided turnout ${S.ua>0?'+':''}${S.ua}`,S.pollBias&&'Poll-bias correction on',S.ca==='on'&&`County adjustment to A: ${Object.entries(COUNTY_ADJ).map(([k,v])=>`${k} +${v.pts}`).join(', ')}`,(S.yg??DEFAULTS.yg)!==DEFAULTS.yg&&`Youth lean ${S.yg}`,S.tf&&`Protest vote ${S.tf}`].filter(Boolean).join(' · ')||'None';
   const qa=technicalEngineQA(),move=movementFromBaselineRows();
 
   el.innerHTML=`<div class="rd">
@@ -2256,7 +2273,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const {reg:dReg,rt:dRt,...dSl}=DEFAULTS;
     Object.assign(S,dSl,{shocks:[],shLog:[],timer:30,live:false,mcMode:'research',seed:'2027-baseline-001'});
     S.reg={...dReg};S.rt={...dRt};S.cfg=defaultCfg();setLive(false);syncRegionSliders();applyModelBase();
-    $('#registerModeSelect')&&($('#registerModeSelect').value=S.registerMode);$('#pollModeSelect')&&($('#pollModeSelect').value=S.pollMode);$('#pollWindowSelect')&&($('#pollWindowSelect').value=S.pollWindow);$('#pollBiasSelect')&&($('#pollBiasSelect').value=S.pollBias?'on':'off');
+    $('#registerModeSelect')&&($('#registerModeSelect').value=S.registerMode);$('#pollModeSelect')&&($('#pollModeSelect').value=S.pollMode);$('#pollWindowSelect')&&($('#pollWindowSelect').value=S.pollWindow);$('#pollBiasSelect')&&($('#pollBiasSelect').value=S.pollBias?'on':'off');$('#countyAdjSelect')&&($('#countyAdjSelect').value=S.ca);
     Object.keys(dSl).forEach(k=>{const el=$('#sl-'+k);if(el)el.value=S[k];});
     if(typeof renderTeams==='function')renderTeams();
     $('#mcModeSelect')&&($('#mcModeSelect').value=S.mcMode);$('#seedInput')&&($('#seedInput').value=S.seed);$('#viewModeSelect')&&($('#viewModeSelect').value=S.viewMode);
@@ -2268,6 +2285,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('#registerModeSelect')?.addEventListener('change',e=>{S.registerMode=e.target.value||'current';applyModelBase();renderAll();rShockLog();});
   $('#pollModeSelect')?.addEventListener('change',e=>{S.pollMode=e.target.value||'validated';applyModelBase();renderTeams();renderAll();rShockLog();});
   for(const id of ['pollWindowSelect','pollScenarioSelect'])$('#'+id)?.addEventListener('change',e=>{S.pollWindow=e.target.value||'3m';applyModelBase();renderTeams();renderAll();rShockLog();});
+  $('#countyAdjSelect')?.addEventListener('change',e=>{S.ca=e.target.value==='on'?'on':'off';renderAll();rShockLog();});
   $('#pollBiasSelect')?.addEventListener('change',e=>{S.pollBias=e.target.value==='on';_cfgCache.clear();renderAll();rShockLog();});
 
 

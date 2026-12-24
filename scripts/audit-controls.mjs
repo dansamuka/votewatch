@@ -5,7 +5,7 @@ import {loadModel} from './model-harness.mjs';
 const V=loadModel(),results=[],failures=[];
 const copy=x=>JSON.parse(JSON.stringify(x));
 const initial=copy({tf:V.S.tf,si:V.S.si,so:V.S.so,ys:V.S.ys,yg:V.S.yg,ub:V.S.ub,uo:V.S.uo,ua:V.S.ua,
-  pollBias:V.S.pollBias,registerMode:V.S.registerMode,pollMode:V.S.pollMode,pollWindow:V.S.pollWindow,
+  pollBias:V.S.pollBias,ca:V.S.ca,registerMode:V.S.registerMode,pollMode:V.S.pollMode,pollWindow:V.S.pollWindow,
   reg:V.S.reg,rt:V.S.rt,cfg:V.S.cfg,live:false,shocks:[],mcMode:'research',seed:'control-audit'});
 let assertions=0;
 function check(x,message){assertions++;if(!x)throw new Error(message);}
@@ -245,7 +245,7 @@ test('A third-force test event never creates protest votes',()=>{
 });
 test('Report records every numerical setting needed to reproduce the scenario',()=>{
   const s=V.currentScenarioSettings();
-  for(const key of ['pollMode','pollWindow','pollWindowUsed','registerMode','pollBias','youthPreferenceGap','undecidedBreak','undecidedOthers','undecidedTurnout','regionalTurnout','leak','tickets','configuration','testEvents'])check(key in s,'report setting captured: '+key);
+  for(const key of ['pollMode','pollWindow','pollWindowUsed','registerMode','pollBias','countyAdjustment','youthPreferenceGap','undecidedBreak','undecidedOthers','undecidedTurnout','regionalTurnout','leak','tickets','configuration','testEvents'])check(key in s,'report setting captured: '+key);
 });
 
 // With the protest slider at zero no combination of controls may leave votes outside

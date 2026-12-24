@@ -53,6 +53,18 @@ const CONTEXT_FACTS=[
    url:'https://www.electionguide.org/elections/id/2614/'},
 ];
 
+// ═══ COUNTY ADJUSTMENT (optional, off by default) ═══
+// Points added to team A in six counties where recent polls put Ruto above the model's
+// regional profiles. A judgement, not a measurement: set on 24 Dec 2026 so that, with the
+// whole opposition on one ticket, Ruto lands on `target` (%). Fixed point shifts, so the
+// county levels still move with new polls and other line-ups. Evidence: Stats Kenya
+// Nov 2026 (Homa Bay 68, Siaya 63, Kisumu 60; small county samples) and Infotrak
+// 1 Dec 2026 (Coast: Sifuna 44, Ruto 38).
+const COUNTY_ADJ={
+  'Mombasa':{pts:7.2,target:45},'Kwale':{pts:8.1,target:40},'Kilifi':{pts:9.1,target:40},
+  'Siaya':{pts:24.0,target:63},'Kisumu':{pts:13.4,target:57.5},'Homa Bay':{pts:34.4,target:70}
+};
+
 // ═══ CANDIDATE FIELD ═══
 // Candidate levels are computed from POLLS above:
 //   - each poll is weighted by recency (180-day exponential), sample size and a
