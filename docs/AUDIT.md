@@ -528,3 +528,11 @@ regional Infotrak result (Sifuna 44%, Ruto 38%), not county results. Only counti
 the model looked low for Ruto were reviewed, so the adjustment moves one way. "Everyone
 united" joins the structural range (team A upper end 45.8% to 47.0%); the adjusted preset
 does not, because its line-up is the same.
+
+### Default scenario changed: 24 December 2026
+
+The app now opens on "Everyone united, Nyanza and Coast adjusted" (team A 49.6%, team B
+50.4%) instead of the three-way split (43.1% / 44.6%). This is the owner's choice of
+scenario, not new evidence: the headline therefore includes the judgement described above,
+and the Overview says so and shows the figure without it (47.0%). Error calibration, the
+control audit and the validator keep using the three-way split without the adjustment.

@@ -1,8 +1,9 @@
 // Exercise every numerical control family, endpoint interactions and outcome rules.
 // This checks calculation behaviour; it does not validate electoral assumptions.
-import {loadModel} from './model-harness.mjs';
+import { loadModel, useReferenceLineup } from './model-harness.mjs';
 
 const V=loadModel(),results=[],failures=[];
+useReferenceLineup(V);
 const copy=x=>JSON.parse(JSON.stringify(x));
 const initial=copy({tf:V.S.tf,si:V.S.si,so:V.S.so,ys:V.S.ys,yg:V.S.yg,ub:V.S.ub,uo:V.S.uo,ua:V.S.ua,
   pollBias:V.S.pollBias,ca:V.S.ca,registerMode:V.S.registerMode,pollMode:V.S.pollMode,pollWindow:V.S.pollWindow,

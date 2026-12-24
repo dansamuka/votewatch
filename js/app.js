@@ -27,13 +27,16 @@ const TO_SIG={
 // Every candidate in data/context.js is on exactly one team or runs solo.
 // Team A is Ruto's side (Ruto is fixed there); team B is the main challenger
 // slot; teams C/D and solo candidates make up "others".
-// Default line-up (Dec 2026 testing baseline): the broad-based government
-// (Ruto–Kindiki, Oburu Odinga's ODM wing off the ticket) vs a Sifuna–Kang’ata
-// United opposition (Gachagua backing it from off the ticket), with Matiang'i–
-// Nyoro running as a third force so their bases split the opposition vote. 65% of a
-// running mate's supporters follow: bases of former rivals transfer poorly.
+// The app opens on DEFAULT_SCEN: Ruto–Kindiki vs Sifuna–Kalonzo backed by every other
+// candidate, with the Nyanza and Coast county adjustment on (DEFAULTS.ca).
+// The three-way split stays as a preset and as the reference line-up for the validation
+// scripts: Sifuna–Kang’ata lead the United opposition (Gachagua backing it from off the
+// ticket) and Matiang'i–Nyoro run as a third force. 65% of a running mate's supporters
+// follow: bases of former rivals transfer poorly.
+const DEFAULT_SCEN='s0d';
 const MAX_TEAMS=4;
-function defaultCfg(){
+function defaultCfg(){return everyoneUnitedCfg();}
+function threeWayCfg(){
   return presetCfg(['Broad-based government','United opposition','Third force'],
     [['William Ruto','Oburu Odinga'],
      ['Kalonzo Musyoka','Edwin Sifuna','Babu Owino','Rigathi Gachagua','David Maraga','Martha Karua','James Orengo','Okiya Omtata'],
@@ -150,21 +153,21 @@ const RT_ZERO=Object.fromEntries(RT_REGIONS.map(r=>[r.k,0]));
 // rather than built into the default (which leaves every region at its 2022 turnout).
 const RT_UNEVEN={mtk:-12,rift:2,nyz:-3,kmb:4,cst:-5,wst:-5,nbi:0,ne:0};
 const SCENS=[
-  {id:'s0',tier:'Three-way split',c:'#b86a10',t:'Default: Ruto–Kindiki vs Sifuna–Kang’ata, with a Matiang\'i–Nyoro third force',
+  {id:'s0d',tier:'Everyone united, Nyanza and Coast adjusted',c:'#b86a10',sameLineup:true,t:'Default: Ruto–Kindiki vs a united Sifuna–Kalonzo ticket, with Ruto raised in six counties',
+    d:'Same line-up as "Everyone united". Judgement based on recent polls, not measured: Ruto moves up in Homa Bay, Siaya, Kisumu, Mombasa, Kwale and Kilifi. Left out of the structural range because the line-up is the same.',
+    cfg:everyoneUnitedCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO},ca:'on'}},
+  {id:'s0',tier:'Three-way split',c:'#b86a10',t:'Ruto–Kindiki vs Sifuna–Kang’ata, with a Matiang\'i–Nyoro third force',
     d:'Ruto runs with Kindiki; Oburu Odinga\'s ODM wing backs him from off the ticket. Sifuna heads a hypothetical United opposition ticket with Kang’ata as running mate; Kalonzo and Gachagua back it from off the ticket. Kang’ata publicly ruled out a DP bid on 5 Nov 2026, so this is a what-if, not an announced ticket. Matiang\'i and Nyoro run their own ticket and split the opposition vote. 65% of separately polled running mates’ supporters follow; Kang’ata has no separate polling base. Every region votes at its 2022 turnout.',
-    cfg:defaultCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
-  {id:'s0t',tier:'Three-way split, uneven turnout',c:'#b86a10',sameLineup:true,t:'The default line-up with lower turnout in Mt Kenya, the Coast, Western and Nyanza',
-    d:'Same line-up as the default. Turnout assumption, not measured: Mt Kenya −12%, Coast and Western −5%, Nyanza −3%, Ukambani +4%, the Rift +2%, each relative to the region\'s 2022 turnout. Left out of the structural range because the line-up is the same.',
-    cfg:defaultCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_UNEVEN}}},
+    cfg:threeWayCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
+  {id:'s0t',tier:'Three-way split, uneven turnout',c:'#b86a10',sameLineup:true,t:'The three-way split with lower turnout in Mt Kenya, the Coast, Western and Nyanza',
+    d:'Same line-up as "Three-way split". Turnout assumption, not measured: Mt Kenya −12%, Coast and Western −5%, Nyanza −3%, Ukambani +4%, the Rift +2%, each relative to the region\'s 2022 turnout. Left out of the structural range because the line-up is the same.',
+    cfg:threeWayCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_UNEVEN}}},
   {id:'s0b',tier:'No third force',c:'#b86a10',t:'Same line-up, Matiang\'i and Nyoro stay with the opposition',
-    d:'As the default, but Matiang\'i and Nyoro back the Sifuna–Kang’ata ticket from off the ticket instead of running their own. Compare with the default to see what a third force costs the opposition.',
+    d:'As "Three-way split", but Matiang\'i and Nyoro back the Sifuna–Kang’ata ticket from off the ticket instead of running their own. Compare with "Three-way split" to see what a third force costs the opposition.',
     cfg:noThirdForceCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
   {id:'s0c',tier:'Everyone united',c:'#b86a10',t:'Ruto–Kindiki vs Sifuna–Kalonzo, backed by every other candidate',
     d:'Kalonzo is the running mate, and everyone else, including Wajackoyah and Wanjigi, backs the ticket, so round one is a straight contest. Oburu\'s ODM wing stays with Ruto.',
     cfg:everyoneUnitedCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
-  {id:'s0d',tier:'Everyone united, Nyanza and Coast adjusted',c:'#b86a10',sameLineup:true,t:'The united line-up with Ruto raised in six counties',
-    d:'Same line-up as "Everyone united". Judgement based on recent polls, not measured: Ruto moves up in Homa Bay, Siaya, Kisumu, Mombasa, Kwale and Kilifi. Left out of the structural range because the line-up is the same.',
-    cfg:everyoneUnitedCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO},ca:'on'}},
   {id:'s1',tier:'Ruto vs the top four',c:'#b86a10',t:'Kalonzo, Sifuna, Matiang\'i and Babu Owino on one ticket',
     d:'The four highest-polling challengers combine; Gachagua and the rest run solo. Matches the engine dashboard defaults.',
     cfg:topFourCfg(),p:{tf:0,si:0,so:0,ys:0,rt:{...RT_ZERO}}},
@@ -183,7 +186,7 @@ const SCENS=[
 // (22–26 Jun 2026, n=3,000): Sifuna leads 18–26-year-olds at 20% while Ruto polls
 // 32% overall, so Ruto is below 20% among the youngest voters. 10 points is a
 // cautious reading for the wider youth group.
-const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,ca:'off',registerMode:'current',pollMode:'all',pollWindow:'3m',reg:{uda:true},rt:{...RT_ZERO}};
+const DEFAULTS={tf:0,si:0,so:0,ys:0,yg:10,ub:0,uo:0,ua:0,pollBias:false,ca:'on',registerMode:'current',pollMode:'all',pollWindow:'3m',reg:{uda:true},rt:{...RT_ZERO}};
 function activeScenarios(){return SCENS.map(sc=>sc.id==='s1'?{...sc,t:'Ruto vs the four highest-polling challengers',cfg:topFourCfg()}:sc);}
 // Presets set the line-up and the Adjust sliders; Evidence settings (register, polls,
 // polling period, past poll bias) stay as the user chose them, so presets and the
@@ -947,6 +950,7 @@ function implTxt(res,mc_){
 
   const ra=r2sim(ctyRes,nat,'toA'),rb=r2sim(ctyRes,nat,'toB'),E=blocName(ra.e);
   if(!ra.available)out.push('A run-off comparison needs at least two named contestants.');
+  else if(nat.t<1e-9)out.push('With only two contestants, one side passes 50% in round one, so a run-off would need a tie or a missed 24-county test.');
   else out.push(ra.winner&&ra.winner===rb.winner
     ?`If it goes to a run-off, ${blocName(ra.winner)} wins it whichever way ${E}'s and the smaller candidates' voters lean.`
     :`If it goes to a run-off, ${E}'s voters decide it: the side they lean to wins round two.`);
@@ -1093,7 +1097,7 @@ function rImpl(r,mc_){
   const lines=implTxt(r,mc_);
   const st=S.struct||(S.struct=structuralSummary()),rs=S.routes||(S.routes=routeSummary());
   const hz=horizonFactor();
-  const unc=`<p class="hint mt8"><strong>Uncertainty.</strong> With this line-up, ${mapEsc(S.cfg.teams[0])} gets ${pct(mc_.iLo)}–${pct(mc_.iHi)} in 80% of simulations${hz>1.005?`, with national polling error widened ×${hz.toFixed(2)} because the election is ${daysToElection()} days away`:''}. Depending on who supporters who leave a team vote for instead, it gets ${pct(rs.iLo)}–${pct(rs.iHi)} in round one${rs.outright.length?` and ${rs.outright.map(x=>mapEsc(blocName(x.win))+' wins outright when they '+ROUTE_SHORT[x.route]).join('; ')}`:''}. Across the ${st.values.length} preset line-ups it ranges ${pct(st.iLo)}–${pct(st.iHi)}: that is political uncertainty about who runs together, not a probability.</p>`;
+  const unc=`<p class="hint mt8"><strong>Uncertainty.</strong> With this line-up, ${mapEsc(S.cfg.teams[0])} gets ${pct(mc_.iLo)}–${pct(mc_.iHi)} in 80% of simulations${hz>1.005?`, with national polling error widened ×${hz.toFixed(2)} because the election is ${daysToElection()} days away`:''}. Depending on who supporters who leave a team vote for instead, it gets ${pct(rs.iLo)}–${pct(rs.iHi)} in round one${rs.outright.length?` and ${rs.outright.map(x=>mapEsc(blocName(x.win))+' wins outright when they '+ROUTE_SHORT[x.route]).join('; ')}`:''}. Across the ${st.values.length} preset line-ups${S.ca==='on'?', without the county adjustment,':''} it ranges ${pct(st.iLo)}–${pct(st.iHi)}: that is political uncertainty about who runs together, not a probability.</p>${S.ca==='on'?`<p class="hint mt8"><strong>Includes a judgement.</strong> ${mapEsc(S.cfg.teams[0])} is raised in ${Object.entries(COUNTY_ADJ).map(([k,v])=>`${k} (+${v.pts})`).join(', ')} because recent polls put Ruto above the model there. Without this it gets ${pct(sim({ca:'off'},false,true,false).nat.i)} instead of ${pct(r.nat.i)}. Turn it off under Evidence.</p>`:''}`;
   $('#implBox').innerHTML=`<div class="impl-hdr">What this means</div>
   ${lines.map((l,i)=>`<div class="impl-row"><div class="impl-n">${i+1}</div><div class="impl-txt">${l}</div></div>`).join('')}${unc}`;
 }

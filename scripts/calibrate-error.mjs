@@ -1,14 +1,15 @@
 // Fit ERR_SCALE (js/app.js) so the simulated spread of team A's two-way share
-// (A / (A + B), default line-up, central settings) matches the historical error of
+// (A / (A + B), three-way split, central settings) matches the historical error of
 // Kenya's final validated polls (POLL_ERR.rms in data/history.js).
 //   node scripts/calibrate-error.mjs [runs]
 // The record is of final-week polls, so the fit runs at the election-day horizon
 // (horizon factor 1); the app then widens the national error for the time left.
 // One ERR_SCALE serves both poll views, so it is fitted to their average spread and
 // both are reported (the validator requires each within 5% of the target).
-import { loadModel } from './model-harness.mjs';
+import { loadModel, useReferenceLineup } from './model-harness.mjs';
 
 const V = loadModel();
+useReferenceLineup(V);
 const target = V.POLL_ERR.rms; // two-way points
 const N = +(process.argv[2] || 3000);
 const VIEWS = ['all', 'validated'];

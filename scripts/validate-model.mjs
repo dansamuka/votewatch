@@ -7,9 +7,12 @@
 //                is not validation: the bounds are assumptions, and the model was tuned to
 //                respect some of them.
 import fs from 'node:fs';
-import { loadModel } from './model-harness.mjs';
+import { loadModel, useReferenceLineup } from './model-harness.mjs';
 
 const V = loadModel();
+// what the app opens on, captured before switching to the reference line-up
+const shipped = JSON.parse(JSON.stringify({ cfg: V.S.cfg, ca: V.S.ca })), shippedNat = V.sim({}, false, false, false).nat;
+useReferenceLineup(V);
 const res = { integrity: [], sanity: [] };
 const check = kind => (x, m) => { if (!x) throw new Error(`FAIL (${kind}): ${m}`); res[kind].push(m); };
 const ok = check('integrity'), bound = check('sanity');
@@ -19,7 +22,7 @@ const sumBy = (xs, f) => xs.reduce((a, x) => a + f(x), 0);
 // ── default ticket regression
 for (const cfg of [V.S.cfg, ...V.activeScenarios().filter(sc => ['s0', 's0t', 's0b'].includes(sc.id)).map(sc => sc.cfg)]) {
   const b = V.ticketOf(cfg, 1);
-  ok(b.p === 'Edwin Sifuna' && b.r === 'pick:kangata' && b.rName === 'Irungu Kang’ata' && b.off.includes('Kalonzo Musyoka'), 'default and related presets: Sifuna–Kang’ata, with Kalonzo off-ticket');
+  ok(b.p === 'Edwin Sifuna' && b.r === 'pick:kangata' && b.rName === 'Irungu Kang’ata' && b.off.includes('Kalonzo Musyoka'), 'three-way and related presets: Sifuna–Kang’ata, with Kalonzo off-ticket');
 }
 
 // ── geography and register
@@ -237,14 +240,17 @@ for (const [k, d, side, wk] of [['si', 6, 'i', 'inc'], ['si', -6, 'i', 'inc'], [
 { // united opposition presets and the optional six-county adjustment
   const by = id => V.activeScenarios().find(s => s.id === id);
   const u = V.sim(V.scenarioParams(by('s0c')), false, false, false), a = V.sim(V.scenarioParams(by('s0d')), false, false, false);
-  ok(V.DEFAULTS.ca === 'off', 'the county adjustment is off by default');
+  const def = by(V.DEFAULT_SCEN);
+  ok(V.DEFAULTS.ca === 'on' && shipped.ca === 'on' && JSON.stringify(shipped.cfg) === JSON.stringify(def.cfg), 'the app opens on the adjusted united line-up');
+  near(shippedNat.i, V.sim(V.scenarioParams(def), false, false, false).nat.i, 1e-12, 'opening result equals its preset');
+  ok(V.activeScenarios().filter(s => s.id !== V.DEFAULT_SCEN).every(s => V.scenarioParams(s).ca === 'off'), 'every other preset leaves the county adjustment off');
   near(u.nat.i + u.nat.o, 1, 1e-9, 'everyone united: two contestants hold every valid vote');
   a.ctyRes.forEach((c, i) => near(c.i - u.ctyRes[i].i, (V.COUNTY_ADJ[c.name]?.pts || 0) / 100, 1e-9, `county adjustment moves ${c.name} by its label`));
   near(a.nat.v, u.nat.v, 1e-5, 'the county adjustment leaves votes cast unchanged');
   ok(!V.structuralSummary().values.some(x => x.id === 's0d'), 'the adjusted preset is left out of the structural range');
 }
 {
-  const sc = V.activeScenarios()[0], p = V.scenarioParams(sc), saved = JSON.parse(JSON.stringify({ cfg: V.S.cfg, pollBias: V.S.pollBias }));
+  const sc = V.activeScenarios()[0], p = V.scenarioParams(sc), saved = JSON.parse(JSON.stringify({ cfg: V.S.cfg, ca: V.S.ca, pollBias: V.S.pollBias }));
   V.S.pollBias = true; const pb = V.scenarioParams(sc);
   for (const k of Object.keys(pb)) if (k !== 'cfg') V.S[k] = JSON.parse(JSON.stringify(pb[k]));
   V.S.cfg = JSON.parse(JSON.stringify(sc.cfg));

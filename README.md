@@ -15,7 +15,12 @@ Live: https://dansamuka.github.io/votewatch/
    side), team B, an extra team (up to four), or Solo. Then adjust
    follow-through, swings, youth turnout, protest vote and turnout by region.
 
-   **Default ("Three-way split")**, a testing baseline rather than a forecast:
+   **Default ("Everyone united, Nyanza and Coast adjusted")**, chosen by the owner
+   on 24 Dec 2026, a scenario rather than a forecast: Ruto–Kindiki (with Oburu
+   Odinga off the ticket) against Sifuna–Kalonzo backed by every other candidate,
+   with the Nyanza and Coast adjustment below switched on.
+
+   **Preset "Three-way split"**, also the reference line-up for the validation scripts:
    - A, Broad-based government: Ruto for president, Kithure Kindiki as running
      mate; Oburu Odinga (ODM's government wing) on the team, off the ticket
    - B, United opposition: Edwin Sifuna for president, Irungu Kang’ata as
@@ -29,8 +34,8 @@ Live: https://dansamuka.github.io/votewatch/
    - preset "No third force" keeps Matiang'i and Nyoro with the opposition
      for comparison
    - preset "Everyone united" puts every candidate but Ruto and Oburu behind a
-     Sifuna–Kalonzo ticket, a straight contest with Ruto; "Everyone united,
-     Nyanza and Coast adjusted" is the same line-up with the county adjustment on
+     Sifuna–Kalonzo ticket, a straight contest with Ruto; it is the default
+     without the county adjustment
    - every region votes at its 2022 turnout; the preset "Three-way split,
      uneven turnout" applies Mt Kenya −12, Rift Valley +2, Nyanza −3,
      Ukambani +4, Coast −5 and Western −5 points
@@ -67,7 +72,7 @@ Live: https://dansamuka.github.io/votewatch/
    in `js/app.js` to add names or change effects.
 
    **Team B's external running mate:** Irungu Kang’ata (Murang’a governor,
-   DCP) is the default when Sifuna leads the main opposition slot. He is not a
+   DCP) is Sifuna's running mate in the three-way and "No third force" presets. He is not a
    separately polled presidential candidate. For this counterfactual only, use
    an incremental +1 percentage point in MTK, +0.5 in MERU and +2 more in Murang’a
    (3 total), after the incumbent running-mate adjustment. These are conservative
@@ -79,7 +84,7 @@ Live: https://dansamuka.github.io/votewatch/
    The [1 December Infotrak release, p.20](https://www.infotrakresearch.com/wp-content/uploads/2026/12/INFOTRAK_VOP_NOV-2026_MEDIA_RELEASE-ON-DEC-1.pdf#page=20)
    separately reports Sifuna–Kalonzo at 23% on a best-opposition-ticket question,
    not vote intention; it does not separately report Sifuna–Kang’ata.
-   The default is user-selected for exploration, not a judgement that the ticket is likely.
+   That ticket is user-selected for exploration, not a judgement that the ticket is likely.
 
    Eugene Wamalwa and Jeremiah Kioni have no published presidential polling,
    so they are not separate entries in the model.
@@ -100,11 +105,11 @@ Live: https://dansamuka.github.io/votewatch/
      selection is shared by all scenario views and exports. Methodology-unverified
      polls are available only in the all-published view; changing to validated-only
      resets an ineligible selection to the three-month average.
-   - **Nyanza and Coast adjustment** (Evidence, off by default): a judgement,
+   - **Nyanza and Coast adjustment** (Evidence, on by default): a judgement,
      not a measurement, that adds fixed points to team A in six counties
      (`COUNTY_ADJ` in `data/context.js`), where recent polls put Ruto above the
      regional profiles. Points were set on 24 Dec 2026 for the "Everyone united"
-     line-up and stay fixed as polls change
+     line-up and stay fixed as polls change. Every other preset switches it off
    - each poll is turned into shares of its decided respondents, and a name the
      poll does not list shares its "other" figure; polls are then weighted by
      recency, sample size and pollster quality, with no prior or shrinkage. Each

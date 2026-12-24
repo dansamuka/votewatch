@@ -175,7 +175,7 @@ function flow(el,r,dir){
     <text x="${x1+cw+8}" y="${RB.y+RB.h/2+4}" class="fl-l">${esc(blocName(ro.b,nat))} <tspan class="fl-v">${p1(ro.shareB)}</tspan></text>
     <text x="${x0+cw/2}" y="12" text-anchor="middle" class="ax-l">ROUND 1</text><text x="${x1+cw/2}" y="12" text-anchor="middle" class="ax-l">RUN-OFF</text>
   </svg>`;
-  el.innerHTML=svg+`<p class="mstrip-cap">${ro.winner?esc(blocName(ro.winner,nat))+' wins round two with '+p1(Math.max(ro.shareA,ro.shareB))+'.':'The run-off is tied at 50%; no winner is assigned.'} Everyone else's votes ${dir==='aff'||!dir?`follow their candidates' loyalties; the protest vote splits evenly. ${p0(toA/(pool||1))} of the combined pool goes to ${esc(blocName(ro.a,nat))}`:'split '+(dir==='toA'?`70/30 toward ${esc(blocName(ro.a,nat))}`:dir==='toB'?`70/30 toward ${esc(blocName(ro.b,nat))}`:'50/50')}.</p>`;
+  el.innerHTML=svg+`<p class="mstrip-cap">${ro.winner?esc(blocName(ro.winner,nat))+' wins round two with '+p1(Math.max(ro.shareA,ro.shareB))+'.':'The run-off is tied at 50%; no winner is assigned.'} ${nat.t<1e-9?'There is no other contestant, so round two repeats round one':`Everyone else's votes ${dir==='aff'||!dir?`follow their candidates' loyalties; the protest vote splits evenly. ${p0(toA/(pool||1))} of the combined pool goes to ${esc(blocName(ro.a,nat))}`:'split '+(dir==='toA'?`70/30 toward ${esc(blocName(ro.a,nat))}`:dir==='toB'?`70/30 toward ${esc(blocName(ro.b,nat))}`:'50/50')}`}.</p>`;
 }
 
 /* ── Team A share in every county against the 25% line (Swing counties tab) ── */
