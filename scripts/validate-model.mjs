@@ -237,11 +237,16 @@ for (const [k, d, side, wk] of [['si', 6, 'i', 'inc'], ['si', -6, 'i', 'inc'], [
 { // united opposition presets and the optional six-county adjustment
   const by = id => V.activeScenarios().find(s => s.id === id);
   const u = V.sim(V.scenarioParams(by('s0c')), false, false, false), a = V.sim(V.scenarioParams(by('s0d')), false, false, false);
-  ok(V.DEFAULTS.ca === 'off', 'the county adjustment is off by default');
+  ok(V.DEFAULTS.ca === 'on' && V.S.ca === 'on', 'the county adjustment is on by default');
+  ok(V.scenarioParams(by('s0')).ca === 'on', 'default preset restores the adjustment');
+  ok(V.scenarioParams(by('s0c')).ca === 'off' && V.scenarioParams(by('s0d')).ca === 'on', 'united presets retain distinct adjustment settings');
+  const off = V.sim({ca:'off'}, false, false, false);
+  ok(r.nat.i > off.nat.i, 'default adjustment raises the national team A share');
+  near(r.nat.v, off.nat.v, 1e-5, 'default adjustment leaves total votes unchanged');
   near(u.nat.i + u.nat.o, 1, 1e-9, 'everyone united: two contestants hold every valid vote');
   a.ctyRes.forEach((c, i) => near(c.i - u.ctyRes[i].i, (V.COUNTY_ADJ[c.name]?.pts || 0) / 100, 1e-9, `county adjustment moves ${c.name} by its label`));
   near(a.nat.v, u.nat.v, 1e-5, 'the county adjustment leaves votes cast unchanged');
-  ok(!V.structuralSummary().values.some(x => x.id === 's0d'), 'the adjusted preset is left out of the structural range');
+  ok(!V.structuralSummary().values.some(x => x.id === 's0c') && V.structuralSummary().values.some(x => x.id === 's0d'), 'structural range uses the adjusted united line-up and excludes its unadjusted duplicate');
 }
 {
   const sc = V.activeScenarios()[0], p = V.scenarioParams(sc), saved = JSON.parse(JSON.stringify({ cfg: V.S.cfg, pollBias: V.S.pollBias }));
@@ -282,13 +287,15 @@ const rB = V.sim({ pollBias: true }, false, false, false);
 near(tw(rB) - tw(r), V.POLL_ERR.mean, 0.35, 'poll-bias correction moves team A two-way share by the historical mean miss');
 // The record is of final-week polls, so the fit is checked at the election-day horizon.
 near(V.HORIZON, Math.min(2, 1 + V.daysToElection() / 200), 1e-12, 'national error widens with the days left before 10 Aug 2027');
+// Validate the original unadjusted historical poll-error calibration. The fixed
+// six-county judgement is a later sensitivity, not part of that calibration.
 V.setHorizon(1);
 const sds = {};
 for (const view of ['all', 'validated']) {
   V.S.pollMode = view; V.applyModelBase(); V.seedRng('ci-calibration|' + view);
   // Use more seeded draws to reduce Monte Carlo standard-deviation sampling error.
   // Keep the original 5% acceptance tolerance and independent validation seed.
-  const xs = []; for (let i = 0; i < 10000; i++) xs.push(tw(V.sim({}, true, false, false)));
+  const xs = []; for (let i = 0; i < 10000; i++) xs.push(tw(V.sim({ca:'off'}, true, false, false)));
   const mu = xs.reduce((a, b) => a + b, 0) / xs.length; sds[view] = Math.sqrt(xs.reduce((a, b) => a + (b - mu) ** 2, 0) / (xs.length - 1));
   near(sds[view], V.POLL_ERR.rms, 0.05 * V.POLL_ERR.rms, `${view} polls: simulated two-way error at the final-week horizon matches the historical poll error (${V.POLL_ERR.rms.toFixed(2)} pts)`);
 }
@@ -322,7 +329,7 @@ V.S.pollWindow='all';V.applyModelBase();
 // when the interactive default ticket changes.
 const referenceCfg=JSON.parse(JSON.stringify(V.S.cfg));
 referenceCfg.tickets[1]={p:'Kalonzo Musyoka',r:'Edwin Sifuna'};
-const reference=V.sim({cfg:referenceCfg},false,false,true);
+const reference=V.sim({cfg:referenceCfg,ca:'off'},false,false,true);
 // Was "below 48%". That bound held only while poll aggregation shrank Babu Owino's single
 // 7% poll to 4.1% nationally (team B's main Luo-strength name); averaged as a decided share
 // across the window he is at 0.4%, and Migori moves from 46.1% to 52.6% for team A. The

@@ -528,3 +528,15 @@ regional Infotrak result (Sifuna 44%, Ruto 38%), not county results. Only counti
 the model looked low for Ruto were reviewed, so the adjustment moves one way. "Everyone
 united" joins the structural range (team A upper end 45.8% to 47.0%); the adjusted preset
 does not, because its line-up is the same.
+
+### Default selection update
+
+The six-county adjustment is now enabled in the initial scenario, on reset, and
+in presets except the explicit "Everyone united, unadjusted" comparison. The
+adjusted united scenario is included in the structural range in place of its
+unadjusted duplicate, so the range uses the same county-adjustment assumption.
+The county point values and their methodological caveats are unchanged.
+The poll-error calibration remains on the unadjusted historical reference; the
+fixed county judgement can compress the adjusted simulation spread (3.94 points
+versus the 4.17-point target in the all-polls final-week validation run). No error
+parameter was refitted merely to enable the scenario default.
