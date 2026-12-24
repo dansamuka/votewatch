@@ -947,6 +947,7 @@ function implTxt(res,mc_){
 
   const ra=r2sim(ctyRes,nat,'toA'),rb=r2sim(ctyRes,nat,'toB'),E=blocName(ra.e);
   if(!ra.available)out.push('A run-off comparison needs at least two named contestants.');
+  else if(nat.t<1e-9)out.push('With only two contestants, one side passes 50% in round one, so a run-off would need a tie or a missed 24-county test.');
   else out.push(ra.winner&&ra.winner===rb.winner
     ?`If it goes to a run-off, ${blocName(ra.winner)} wins it whichever way ${E}'s and the smaller candidates' voters lean.`
     :`If it goes to a run-off, ${E}'s voters decide it: the side they lean to wins round two.`);
@@ -1093,7 +1094,7 @@ function rImpl(r,mc_){
   const lines=implTxt(r,mc_);
   const st=S.struct||(S.struct=structuralSummary()),rs=S.routes||(S.routes=routeSummary());
   const hz=horizonFactor();
-  const unc=`<p class="hint mt8"><strong>Uncertainty.</strong> With this line-up, ${mapEsc(S.cfg.teams[0])} gets ${pct(mc_.iLo)}–${pct(mc_.iHi)} in 80% of simulations${hz>1.005?`, with national polling error widened ×${hz.toFixed(2)} because the election is ${daysToElection()} days away`:''}. Depending on who supporters who leave a team vote for instead, it gets ${pct(rs.iLo)}–${pct(rs.iHi)} in round one${rs.outright.length?` and ${rs.outright.map(x=>mapEsc(blocName(x.win))+' wins outright when they '+ROUTE_SHORT[x.route]).join('; ')}`:''}. Across the ${st.values.length} preset line-ups it ranges ${pct(st.iLo)}–${pct(st.iHi)}: that is political uncertainty about who runs together, not a probability.</p>`;
+  const unc=`<p class="hint mt8"><strong>Uncertainty.</strong> With this line-up, ${mapEsc(S.cfg.teams[0])} gets ${pct(mc_.iLo)}–${pct(mc_.iHi)} in 80% of simulations${hz>1.005?`, with national polling error widened ×${hz.toFixed(2)} because the election is ${daysToElection()} days away`:''}. Depending on who supporters who leave a team vote for instead, it gets ${pct(rs.iLo)}–${pct(rs.iHi)} in round one${rs.outright.length?` and ${rs.outright.map(x=>mapEsc(blocName(x.win))+' wins outright when they '+ROUTE_SHORT[x.route]).join('; ')}`:''}. Across the ${st.values.length} preset line-ups it ranges ${pct(st.iLo)}–${pct(st.iHi)}: that is political uncertainty about who runs together, not a probability.</p>${S.ca==='on'?`<p class="hint mt8"><strong>Includes a judgement.</strong> ${mapEsc(S.cfg.teams[0])} is raised in ${Object.entries(COUNTY_ADJ).map(([k,v])=>`${k} (+${v.pts})`).join(', ')} because recent polls put Ruto above the model there; county samples are small. Without this it gets ${pct(sim({ca:'off'},false,true,false).nat.i)} instead of ${pct(r.nat.i)}. Turn it off under Evidence.</p>`:''}`;
   $('#implBox').innerHTML=`<div class="impl-hdr">What this means</div>
   ${lines.map((l,i)=>`<div class="impl-row"><div class="impl-n">${i+1}</div><div class="impl-txt">${l}</div></div>`).join('')}${unc}`;
 }
